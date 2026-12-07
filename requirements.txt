@@ -52,7 +52,7 @@ docstring-parser==0.18.0
     # via anthropic
 fastapi==0.159.1
     # via watchly (pyproject.toml)
-filelock==4.2.4
+filelock==4.3.0
     # via
     #   python-discovery
     #   virtualenv
