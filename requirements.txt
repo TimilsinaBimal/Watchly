@@ -145,13 +145,13 @@ pydantic==2.14.1
     #   pydantic-ai-slim
     #   pydantic-graph
     #   pydantic-settings
-pydantic-ai-slim==2.59.0
+pydantic-ai-slim==2.60.0
     # via watchly (pyproject.toml)
 pydantic-core==2.50.1
     # via
     #   watchly (pyproject.toml)
     #   pydantic
-pydantic-graph==2.59.0
+pydantic-graph==2.60.0
     # via pydantic-ai-slim
 pydantic-settings==2.16.1
     # via watchly (pyproject.toml)
