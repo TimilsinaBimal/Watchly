@@ -15,7 +15,13 @@ from app.api.router import api_router
 from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging, register_request_id_middleware
 from app.core.security import STORED_SECRET_SENTINEL
-from app.core.settings import MAX_ITEM_ROWS, get_current_year, get_default_catalogs_for_frontend, get_default_year_range
+from app.core.settings import (
+    MAX_ITEM_ROWS,
+    YEAR_SLIDER_FLOOR,
+    get_current_year,
+    get_default_catalogs_for_frontend,
+    get_default_year_range,
+)
 from app.services.redis_service import redis_service
 from app.services.tmdb.genre import movie_genres, series_genres
 from app.services.token_store import token_store
@@ -139,6 +145,7 @@ async def configure_page(request: Request, _token: str | None = None):
         max_item_rows=MAX_ITEM_ROWS,
         current_year=get_current_year(),
         year_range_defaults=year_range_defaults,
+        year_slider_floor=YEAR_SLIDER_FLOOR,
         stored_secret_sentinel=STORED_SECRET_SENTINEL,
         movie_genres=movie_genres_list,
         series_genres=series_genres_list,

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- The release-year slider on the configure page now reaches back to 1900 instead of stopping at 1970. The default range still starts at 1970, so existing and new accounts get the same rows until the left end is moved (#226).
+
 ## 1.18.0 - 2026-11-13
 
 ### Added

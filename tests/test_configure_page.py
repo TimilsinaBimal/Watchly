@@ -25,8 +25,9 @@ def test_configure_page_bootstraps_current_year_and_year_defaults(monkeypatch):
     assert 'window.YEAR_RANGE_DEFAULTS = {"min": 1970, "max": ' in html
     assert "window.MAX_ITEM_ROWS = 3;" in html
     assert '"rows": 1' in html
-    assert 'id="yearMin" min="1970"' in html
-    assert 'id="yearMax" min="1970"' in html
+    assert 'id="yearMin" min="1900" max="' in html
+    assert 'id="yearMax" min="1900"' in html
+    assert 'value="1970" step="1" aria-label="Earliest release year"' in html
 
 
 def test_changelog_page_renders_markdown():
