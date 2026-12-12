@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.18.1 - 2026-12-12
+
+### Changed
+
+- The release-year slider on the configure page now reaches back to 1900 instead of stopping at 1970. The default range still starts at 1970, so existing and new accounts get the same rows until the left end is moved (#226).
+
+### Fixed
+
+- "Because you watched this title" rows. A watched item that arrived without a title, as Nuvio's watch-progress entries do, now gets its title from TMDB for the row name (#219, #220).
+- The Anthropic provider for AI catalog titles. Every call failed before a request was sent, so key validation always answered "Could not generate with this key/model" and rows kept their template names. The locked `pydantic-ai-slim` could not build messages for the `anthropic` 2.x SDK; it is now upgraded (#227).
+
+### Security
+
+- Upgraded the locked dependencies to pick up upstream security fixes.
+
 ## 1.18.0 - 2026-11-13
 
 ### Added
