@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.18.2 - 2026-12-12
+
+### Fixed
+
+- Saving the configuration while Redis was unreachable reported success and handed out a manifest URL that then answered 401 on every request, or lost the link between a provider account and its settings so the next visit created a duplicate. A failed save now returns an error asking to try again (#223).
+
 ## 1.18.1 - 2026-12-12
 
 ### Changed
