@@ -1,5 +1,6 @@
 import asyncio
 
+import httpx
 import pytest
 from pydantic import ValidationError
 
@@ -165,3 +166,41 @@ def test_row_count_is_bounded():
         CatalogConfig(id="watchly.item", rows=0)
     with pytest.raises(ValidationError):
         CatalogConfig(id="watchly.item", rows=MAX_ITEM_ROWS + 1)
+
+
+class FakeTitleLookup:
+    """Stands in for TMDBService; `fail` makes the details call fail the way TMDB does."""
+
+    def __init__(self, fail: bool = False):
+        self.fail = fail
+
+    async def find_by_imdb_id(self, imdb_id: str) -> tuple[int | None, str | None]:
+        return (603, "movie") if imdb_id == "tt0133093" else (None, None)
+
+    async def get_movie_details(self, movie_id: int) -> dict:
+        if self.fail:
+            raise httpx.ConnectError("boom")
+        return {"id": movie_id, "title": "The Matrix"}
+
+
+def nameless_seed_row(lookup: FakeTitleLookup, item_id: str = "tt0133093") -> dict:
+    """Nuvio's watch-progress rows carry no title, so their library items arrive nameless."""
+    item = StremioLibraryItem(_id=item_id, type="movie", name="", temp=False, removed=False)
+    catalogs: list[dict] = []
+    service = DynamicCatalogService()
+    service.tmdb_service = lookup
+    asyncio.run(
+        service._add_item_based_rows(
+            catalogs, LibraryCollection(watched=[item]), "movie", CatalogConfig(id="watchly.item"), {}
+        )
+    )
+    return catalogs[0]
+
+
+def test_a_nameless_seed_gets_its_title_from_tmdb():
+    assert nameless_seed_row(FakeTitleLookup())["name"] == "Because you watched The Matrix"
+
+
+def test_a_seed_tmdb_cannot_name_keeps_the_placeholder():
+    assert nameless_seed_row(FakeTitleLookup(fail=True))["name"] == "Because you watched this title"
+    assert nameless_seed_row(FakeTitleLookup(), "tt9999999")["name"] == "Because you watched this title"

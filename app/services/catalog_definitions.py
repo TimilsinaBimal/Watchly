@@ -3,12 +3,14 @@ import random
 from datetime import datetime, timezone
 from typing import Any, cast
 
+import httpx
 from loguru import logger
 
 from app.core.constants import DISCOVER_ONLY_EXTRA
 from app.core.settings import CatalogConfig, LLMConfig, UserSettings, resolve_llm_config
-from app.models.library import LibraryCollection
+from app.models.library import LibraryCollection, StremioLibraryItem
 from app.services.profile.service import ProfileService
+from app.services.recommendation.utils import resolve_tmdb_id
 from app.services.row_generator import RowGeneratorService
 from app.services.tmdb.service import get_tmdb_service
 from app.services.user_cache import user_cache
@@ -97,9 +99,9 @@ class DynamicCatalogService:
     def __init__(self, language: str = "en-US", tmdb_api_key: str | None = None):
         self.language = language
         self.tmdb_api_key = tmdb_api_key
-        tmdb_service = get_tmdb_service(language=language, api_key=tmdb_api_key)
+        self.tmdb_service = get_tmdb_service(language=language, api_key=tmdb_api_key)
         self.profile_service = ProfileService(language=language, tmdb_api_key=tmdb_api_key)
-        self.row_generator = RowGeneratorService(tmdb_service=tmdb_service)
+        self.row_generator = RowGeneratorService(tmdb_service=self.tmdb_service)
 
     @staticmethod
     def normalize_type(type_: str) -> str:
@@ -112,8 +114,6 @@ class DynamicCatalogService:
         config_id: str,
         display_at_home: bool = True,
     ) -> dict[str, Any]:
-        from app.models.library import StremioLibraryItem
-
         # Support both typed items and raw dicts
         if isinstance(item, StremioLibraryItem):
             item_id = item.id
@@ -326,8 +326,6 @@ class DynamicCatalogService:
         return theme, item
 
     def _parse_item_last_watched(self, item) -> datetime:
-        from app.models.library import StremioLibraryItem
-
         if isinstance(item, StremioLibraryItem):
             if item.state.lastWatched:
                 return item.state.lastWatched
@@ -355,6 +353,24 @@ class DynamicCatalogService:
             except (ValueError, TypeError):
                 pass
         return datetime.min.replace(tzinfo=timezone.utc)
+
+    async def _named_seed(self, seed: StremioLibraryItem) -> StremioLibraryItem:
+        """Nuvio's watch-progress rows carry no title, and other sources can omit one,
+        so a seed can reach the row label nameless."""
+        if seed.name.strip():
+            return seed
+        tmdb_id = await resolve_tmdb_id(seed.id, self.tmdb_service)
+        if tmdb_id is None:
+            return seed
+        try:
+            if seed.type == "series":
+                title = (await self.tmdb_service.get_tv_details(tmdb_id)).get("name")
+            else:
+                title = (await self.tmdb_service.get_movie_details(tmdb_id)).get("title")
+        except httpx.HTTPError as e:
+            logger.warning(f"No title for item-row seed {seed.id}: TMDB details failed with {type(e).__name__}")
+            return seed
+        return seed.model_copy(update={"name": title or ""})
 
     async def _add_item_based_rows(
         self,
@@ -398,7 +414,8 @@ class DynamicCatalogService:
 
         display_at_home = getattr(item_config, "display_at_home", True)
         seeds = random.sample(candidates, k=min(item_config.rows, len(candidates)))
-        for slot, (seed, seed_is_loved) in enumerate(seeds, start=1):
+        named = await asyncio.gather(*(self._named_seed(seed) for seed, _ in seeds))
+        for slot, (seed, (_, seed_is_loved)) in enumerate(zip(named, seeds), start=1):
             label = "Because you loved" if seed_is_loved else "Because you watched"
             entry = self.build_catalog_entry(seed, label, "watchly.item", display_at_home)
             # The seed is re-randomised on every rebuild, so keeping it in the id gave
