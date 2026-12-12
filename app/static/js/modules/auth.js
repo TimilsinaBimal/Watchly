@@ -518,6 +518,10 @@ async function fetchIdentity(payload) {
             const hints = data.secret_hints || {};
             if (s.language && languageSelect) languageSelect.value = s.language;
 
+            // Blank, not 0: a stored 0 is a real minimum, so `??` has to do the defaulting.
+            const imdbRatingMinInput = document.getElementById('imdbRatingMin');
+            if (imdbRatingMinInput) imdbRatingMinInput.value = s.imdb_rating_min ?? '';
+
             // Popularity & Year Range
             const popularitySelect = document.getElementById('popularitySelect');
             const yearMinInput = document.getElementById('yearMin');
