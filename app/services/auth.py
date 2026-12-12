@@ -60,15 +60,15 @@ class AuthService:
         if email and password:
             try:
                 new_key = await bundle.auth.login(email, password)
-                if token and new_key != auth_key:
-                    existing_data = await self.get_credentials(token)
-                    if existing_data:
-                        existing_data["authKey"] = new_key
-                        await token_store.update_user_data(token, existing_data)
-                return new_key
             except Exception as e:
                 logger.error(f"Stremio login failed: {e}")
                 return None
+            if token and new_key != auth_key:
+                existing_data = await self.get_credentials(token)
+                if existing_data:
+                    existing_data["authKey"] = new_key
+                    await token_store.update_user_data(token, existing_data)
+            return new_key
 
         return None
 

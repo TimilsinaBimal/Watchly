@@ -609,3 +609,39 @@ def test_masked_provider_tokens_are_never_presented_to_the_provider(monkeypatch)
     assert user_settings.simkl_access_token == "s-abc"
     stored = json.loads(fake.data[f"watchly:token:{token}"])
     assert set(stored["identities"]) == {"stremio", "trakt", "simkl"}
+
+
+def test_a_save_redis_did_not_take_fails_instead_of_handing_out_a_token(monkeypatch):
+    """redis_service.set answers False on a connection error. Reporting the save as
+    done handed out a manifest URL that every later request answered with a 401."""
+    setup_fakes(monkeypatch)
+
+    async def unreachable(key, value, ttl=None):
+        return False
+
+    monkeypatch.setattr("app.services.token_store.redis_service.set", unreachable)
+    payload = TokenRequest(trakt_access_token="t-abc", watch_history_source="trakt")
+
+    with pytest.raises(HTTPException) as raised:
+        asyncio.run(AuthService().create_user_token(payload))
+
+    assert raised.value.status_code == 503
+
+
+def test_a_lost_identity_write_fails_the_save(monkeypatch):
+    """Without its identity entry the account can't be found again, so the next
+    configure visit would mint a duplicate."""
+    fake = setup_fakes(monkeypatch)
+
+    async def drops_identity_writes(key, value, ttl=None):
+        if key.startswith("watchly:identity:"):
+            return False
+        return await fake.set(key, value, ttl)
+
+    monkeypatch.setattr("app.services.token_store.redis_service.set", drops_identity_writes)
+    payload = TokenRequest(trakt_access_token="t-abc", watch_history_source="trakt")
+
+    with pytest.raises(HTTPException) as raised:
+        asyncio.run(AuthService().create_user_token(payload))
+
+    assert raised.value.status_code == 503
