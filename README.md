@@ -85,6 +85,7 @@ A single install uses exactly one source at a time. Switching sources rebuilds y
 All of these are set on the configure page and stored with your token:
 
 - **Discovery style** — `mainstream`, `balanced`, `gems` (highly rated, less popular), or `all`. Controls the quality/popularity band candidates must fall in.
+- **Minimum IMDb rating** — hide anything rated below the value you set, or leave it blank to keep every title. Ratings come from Cinemeta, so titles it has no rating for are hidden too.
 - **Release-year range** — restrict recommendations to a year window (default 1970–present).
 - **Excluded genres** — hide genres you don't want, configured separately for movies and series.
 - **Display language** — catalog titles and metadata are translated to your chosen language.
