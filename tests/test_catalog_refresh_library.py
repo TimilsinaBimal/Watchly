@@ -158,16 +158,33 @@ def test_refresh_reads_settings_before_a_stremio_relogin_can_encrypt_them(refres
     assert refresh.fetched == [("stremio", "plain-tmdb-key")]
 
 
-@pytest.mark.parametrize("source", ["trakt", "simkl"])
-def test_refresh_leaves_a_trakt_or_simkl_library_as_it_is(refresh, monkeypatch, source):
-    """Trakt and Simkl report an outage or a rejected token as an empty history, so a
-    scheduled refetch would cache that over the user's library. They keep the library
-    from setup until their fetches can tell a failure from an empty history."""
+@pytest.mark.parametrize("source", ["trakt", "simkl", "mdblist", "nuvio"])
+def test_scheduled_refresh_refetches_an_external_history(refresh, monkeypatch, source):
+    """Reading the cached library renews its TTL, so without a refetch here a Trakt,
+    Simkl, MDBList or Nuvio user never sees anything watched after setup: watched
+    titles stay in Top Picks until a manual dashboard refresh."""
     use_stremio(monkeypatch, stored_key_valid=True)
     credentials = asyncio.run(stored_credentials(watch_history_source=source))
     asyncio.run(user_cache.set_library_items(TOKEN, library_of("tt0000001", source=source)))
 
     assert asyncio.run(catalog_updater.refresh_catalogs_for_credentials(TOKEN, credentials, update_timestamp=False))
 
-    assert refresh.fetched == []
+    assert [fetched for fetched, _ in refresh.fetched] == [source]
+    assert refresh.manifest == [["tt0000001", "tt0000002"]]
+
+
+def test_failed_refetch_keeps_the_cached_library(refresh, monkeypatch):
+    """A provider outage surfaces as a None library, which must not replace the one
+    from the last good fetch."""
+    use_stremio(monkeypatch, stored_key_valid=True)
+    credentials = asyncio.run(stored_credentials(watch_history_source="trakt"))
+    asyncio.run(user_cache.set_library_items(TOKEN, library_of("tt0000001", source="trakt")))
+
+    async def failed_fetch(source, user_settings, token, bundle, auth_key):
+        return None
+
+    monkeypatch.setattr(manifest_module, "fetch_library_for_source", failed_fetch)
+
+    assert asyncio.run(catalog_updater.refresh_catalogs_for_credentials(TOKEN, credentials, update_timestamp=False))
+
     assert refresh.manifest == [["tt0000001"]]
