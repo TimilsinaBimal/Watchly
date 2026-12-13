@@ -1,6 +1,8 @@
 import asyncio
 import json
 
+import pytest
+
 from app.services.token_store import TokenStore
 
 
@@ -42,3 +44,17 @@ def test_token_request_defaults_match_user_settings_defaults():
 
     assert token_request.year_min == user_settings.year_min == 1970
     assert token_request.year_max is None and user_settings.year_max is None
+
+
+def test_failed_redis_write_raises(monkeypatch):
+    store = TokenStore()
+
+    async def failing_set(key: str, value: str, ttl=None):
+        return False
+
+    monkeypatch.setattr("app.services.token_store.redis_service.set", failing_set)
+
+    with pytest.raises(RuntimeError):
+        asyncio.run(store.store_user_data("user123", {"settings": {}}))
+    with pytest.raises(RuntimeError):
+        asyncio.run(store.set_identity("stremio", "abc", "user123"))
