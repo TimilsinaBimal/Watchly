@@ -12,6 +12,7 @@ from loguru import logger
 # Ensures consistent informal (du-form) German regardless of Google Translate output.
 # French: short UI labels are ambiguous for MT (e.g. "More like" → wrong parsing of "like").
 # Italian: avoids literal MT phrasing for short UI labels.
+# Polish: concise, natural streaming UI labels and gender-neutral prefixes.
 _STATIC_TRANSLATIONS: dict[tuple[str, str], str] = {
     ("de", "Top Picks for You"): "Top Picks für dich",
     ("de", "From your favourite Creators"): "Von deinen Lieblingsschöpfern",
@@ -38,7 +39,6 @@ _STATIC_TRANSLATIONS: dict[tuple[str, str], str] = {
     ("it", "Based on what you loved"): "In base a ciò che hai adorato",
     ("it", "Based on what you liked"): "In base a ciò che ti è piaciuto",
     ("it", "Watch it again"): "Da riguardare",
-    # Polish: concise, natural streaming UI labels and gender-neutral prefixes.
     ("pl", "Top Picks for You"): "Wybrane dla Ciebie",
     ("pl", "Because you watched"): "Polecane po obejrzeniu:",
     ("pl", "Because you loved"): "Dla fanów:",
