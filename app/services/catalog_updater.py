@@ -108,10 +108,7 @@ class CatalogUpdater:
             # the profiles, so refetch before rebuilding. Stremio and Nuvio only:
             # Trakt and Simkl report an outage or a rejected token as an empty
             # history, which a daily refetch would cache over the user's library.
-            # Nuvio is safe to include because a failed fetch never produces an
-            # empty library: NuvioService.get_history raises on failure, the fetch
-            # then returns None, and cache_library_and_profiles never caches a
-            # failed fetch.
+            # Nuvio raises on a failed fetch instead of returning an empty history.
             if user_settings.watch_history_source in ("stremio", "nuvio"):
                 await manifest_service.cache_library_and_profiles(bundle, auth_key, user_settings, token)
 
