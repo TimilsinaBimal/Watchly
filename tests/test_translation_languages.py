@@ -69,6 +69,14 @@ def test_italian_labels_use_static_translations(no_network):
     assert no_network == []
 
 
+def test_polish_labels_use_static_translations(no_network):
+    for lang in ("pl", "pl-PL"):
+        assert translate("Top Picks for You", lang) == "Wybrane dla Ciebie"
+        assert translate("Because you watched", lang) == "Polecane po obejrzeniu:"
+        assert translate("Because you loved", lang) == "Dla fanów:"
+    assert no_network == []
+
+
 def test_supported_codes_pass_through_unchanged(no_network):
     # Not a curated string, so it actually reaches the translator.
     translate("Korean Action Thrillers", "fr")
