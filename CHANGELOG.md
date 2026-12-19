@@ -2,9 +2,12 @@
 
 ## Unreleased
 
+- The scheduled refresh now refetches the watch history for Trakt, Simkl, MDBList and Nuvio accounts, not only Stremio. It rebuilt the rows from the history cached at setup, so titles watched since kept showing up in Top Picks until a manual dashboard refresh (#224).
+
 ### Added
 
 - Polish names for the built-in catalogs (Top Picks, Because you watched, Based on what you loved and the rest), written by hand instead of machine-translated.
+
 
 ## 1.18.2 - 2026-12-12
 

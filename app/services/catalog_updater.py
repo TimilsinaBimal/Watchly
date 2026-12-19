@@ -105,12 +105,10 @@ class CatalogUpdater:
             # The manifest build only reads the cached library, and that cache is
             # re-fetched only when it is missing — every read renews its TTL. For an
             # active user this is the one place new watches reach the library and
-            # the profiles, so refetch before rebuilding. Stremio and Nuvio only:
-            # Trakt and Simkl report an outage or a rejected token as an empty
-            # history, which a daily refetch would cache over the user's library.
-            # Nuvio raises on a failed fetch instead of returning an empty history.
-            if user_settings.watch_history_source in ("stremio", "nuvio"):
-                await manifest_service.cache_library_and_profiles(bundle, auth_key, user_settings, token)
+            # the profiles, so refetch before rebuilding, whatever the source. A failed
+            # fetch is never cached over the library: every provider raises instead of
+            # returning an empty history, and cache_library_and_profiles skips a None.
+            await manifest_service.cache_library_and_profiles(bundle, auth_key, user_settings, token)
 
             # Force a rebuild: this job exists to push a *fresh* catalog list to
             # Stremio, so reading the manifest cache would make it a no-op.
