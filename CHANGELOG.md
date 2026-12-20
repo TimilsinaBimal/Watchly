@@ -13,6 +13,7 @@
 
 - Polish names for the built-in catalogs (Top Picks, Because you watched, Based on what you loved and the rest), written by hand instead of machine-translated.
 - An opt-in "Only movies with a digital release" toggle under Discovery. When on, movie rows skip titles that are still cinema-only or not released at all: TMDB home-release dates (digital, disc, TV) decide, older titles always count as released, and rows fetch extra candidates so they don't come back short. Series rows and "Watch it again" are unaffected (#80).
+- Scrob as a watch history source: connect a self-hosted [Scrob](https://github.com/ellite/scrob) instance with its URL and your API key, and Watchly reads your watched history and ratings from it. The instance must be reachable from the internet unless the operator sets `SCROB_ALLOW_PRIVATE_HOSTS=true`; private, loopback and link-local addresses are refused otherwise (#203).
 
 
 ## 1.18.2 - 2026-12-12

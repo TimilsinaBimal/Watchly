@@ -61,6 +61,11 @@ class Settings(BaseSettings):
     NUVIO_BASE_URL: str = "https://api.nuvio.tv"
     NUVIO_PUBLISHABLE_KEY: str = "sb_publishable_1Clq8rlTVACkdcZuqr6_AD__xUUC_EN"
 
+    # Scrob instance URLs come from users and the server requests them. Off, only
+    # public addresses are reachable. Turn it on only when every user of this
+    # instance may reach its private network, e.g. Scrob running on the same LAN.
+    SCROB_ALLOW_PRIVATE_HOSTS: bool = False
+
 
 settings = Settings()
 

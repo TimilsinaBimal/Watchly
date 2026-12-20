@@ -1,3 +1,4 @@
+import asyncio
 import functools
 from typing import Any
 
@@ -5,6 +6,8 @@ import httpx
 from async_lru import alru_cache
 from loguru import logger
 
+from app.core.constants import DEFAULT_CONCURRENCY_LIMIT
+from app.models.history import WatchHistoryItem
 from app.services.tmdb.client import TMDBClient
 
 # from app.services.profile.constants import TOP_PICKS_MIN_VOTE_COUNT, TOP_PICKS_MIN_RATING
@@ -319,3 +322,30 @@ def get_tmdb_service(language: str = "en-US", api_key: str | None = None) -> TMD
     if not key:
         raise ValueError("TMDB API key is required (set in settings or TMDB_API_KEY env).")
     return TMDBService(api_key=key, language=language)
+
+
+async def resolve_imdb_ids(items: dict[str, WatchHistoryItem], tmdb_service: TMDBService) -> list[WatchHistoryItem]:
+    """History items keyed `tt…` or `tmdb:…`, with the TMDB-keyed ones looked up.
+
+    Sources that store whatever id the scrobbler had (Nuvio, Scrob) hand over a
+    mix; items whose id resolves to nothing are dropped.
+    """
+    resolved: list[WatchHistoryItem] = []
+    pending: list[WatchHistoryItem] = []
+    for key, item in items.items():
+        if key.startswith("tt"):
+            resolved.append(item)
+        elif key.startswith("tmdb:") and key[5:].isdigit():
+            pending.append(item)
+
+    sem = asyncio.Semaphore(DEFAULT_CONCURRENCY_LIMIT)
+
+    async def lookup(item: WatchHistoryItem) -> str | None:
+        async with sem:
+            return await tmdb_service.get_imdb_id(item.type, int(item.imdb_id[5:]))
+
+    for item, imdb_id in zip(pending, await asyncio.gather(*(lookup(item) for item in pending))):
+        if imdb_id:
+            item.imdb_id = imdb_id
+            resolved.append(item)
+    return resolved

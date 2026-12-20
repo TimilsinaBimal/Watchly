@@ -165,7 +165,7 @@ def test_refresh_reads_settings_before_a_stremio_relogin_can_encrypt_them(refres
     assert refresh.fetched == [("stremio", "plain-tmdb-key")]
 
 
-@pytest.mark.parametrize("source", ["trakt", "simkl", "mdblist", "nuvio"])
+@pytest.mark.parametrize("source", ["trakt", "simkl", "mdblist", "nuvio", "scrob"])
 def test_scheduled_refresh_refetches_an_external_history(refresh, monkeypatch, source):
     """Reading the cached library renews its TTL, so without a refetch here a Trakt,
     Simkl, MDBList or Nuvio user never sees anything watched after setup: watched
