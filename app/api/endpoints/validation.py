@@ -13,7 +13,7 @@ from app.api.models.validation import (
     PosterRatingValidationInput,
 )
 from app.core.security import STORED_SECRET_SENTINEL
-from app.core.settings import LLMConfig, PosterRatingConfig
+from app.core.settings import LLMConfig, PosterRatingConfig, ScrobBaseUrl
 from app.services.llm import llm_service
 from app.services.mdblist import mdblist_service
 from app.services.poster_ratings.factory import PosterProvider, poster_ratings_factory
@@ -155,20 +155,26 @@ async def validate_mdblist_api_key(data: BaseValidationInput) -> BaseValidationR
 
 
 class ScrobValidationInput(BaseModel):
-    base_url: str = Field(description="Scrob instance URL")
+    base_url: ScrobBaseUrl = Field(description="Scrob instance URL")
     api_key: str = Field(description="Scrob API key")
 
 
 @router.post("/scrob/validation")
 async def validate_scrob_instance(data: ScrobValidationInput) -> BaseValidationResponse:
     try:
-        await scrob_service.probe(data.base_url.strip(), data.api_key.strip())
+        await scrob_service.probe(data.base_url, data.api_key.strip())
     except httpx.HTTPStatusError as e:
         if e.response.status_code in (401, 403):
             return BaseValidationResponse(valid=False, message="Scrob rejected this API key")
+        if e.response.is_redirect:
+            return BaseValidationResponse(
+                valid=False, message="This URL redirects. Enter the address it leads to, e.g. the https:// one."
+            )
         logger.info(f"Scrob validation failed (HTTP {e.response.status_code})")
         return BaseValidationResponse(valid=False, message="Scrob returned an error. Check the instance URL.")
     except Exception as e:
+        # A blocked private address answers exactly like an unreachable host, so
+        # the reply says nothing about what is listening inside the network.
         logger.info(f"Scrob validation failed: {type(e).__name__}")
         return BaseValidationResponse(valid=False, message="Could not reach the Scrob instance. Check the URL.")
     return BaseValidationResponse(valid=True, message="Scrob instance and API key are valid")

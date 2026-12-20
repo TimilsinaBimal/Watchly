@@ -1,8 +1,8 @@
 from datetime import datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from urllib.parse import urlparse
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, Field, StringConstraints, field_validator, model_validator
 
 from app.services.poster_ratings.factory import PosterProvider
 
@@ -104,6 +104,13 @@ def get_default_year_range() -> dict[str, int]:
         "min": DEFAULT_YEAR_MIN,
         "max": get_default_year_max(),
     }
+
+
+# http(s), host and optional port and path only: no userinfo, query or fragment.
+ScrobBaseUrl = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, max_length=2048, pattern=r"^https?://[A-Za-z0-9._\-\[\]:]+(/[^\s?#]*)?$"),
+]
 
 
 class UserSettings(BaseModel):

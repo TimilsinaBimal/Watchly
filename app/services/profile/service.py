@@ -20,6 +20,7 @@ from app.services.profile.scoring import ScoringService
 from app.services.profile.vectorizer import ItemVectorizer
 from app.services.recommendation.filtering import RecommendationFiltering
 from app.services.redis_service import redis_service
+from app.services.scrob import scrob_service
 from app.services.stremio.library import stremio_library_to_watch_history, watch_history_to_library_collection
 from app.services.tmdb.service import get_tmdb_service
 from app.services.token_store import token_store
@@ -384,8 +385,6 @@ class ProfileService:
                 token_missing = True
         elif source == "scrob":
             if user_settings and user_settings.scrob_base_url and user_settings.scrob_api_key:
-                from app.services.scrob import scrob_service
-
                 tmdb_service = get_tmdb_service(api_key=resolve_tmdb_api_key(user_settings))
                 try:
                     watch_history = await scrob_service.get_history(
@@ -399,14 +398,12 @@ class ProfileService:
                             "Clearing stored key; user must reconnect Scrob."
                         )
                     else:
-                        logger.error(
+                        logger.warning(
                             f"Scrob history fetch failed (HTTP {e.response.status_code}). "
                             "Falling back to Stremio library."
                         )
-                        watch_history = None
                 except Exception as e:
-                    logger.error(f"Scrob history fetch failed ({type(e).__name__}). Falling back to Stremio library.")
-                    watch_history = None
+                    logger.warning(f"Scrob history fetch failed ({type(e).__name__}). Falling back to Stremio library.")
             else:
                 token_missing = True
 

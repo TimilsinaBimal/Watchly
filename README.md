@@ -78,7 +78,7 @@ Watchly works for users who keep their library in different places. Pick one sou
 - **Simkl** — connect via OAuth on the configure page; Watchly reads your watched history and ratings.
 - **MDBList** — paste your API key from [mdblist.com/preferences](https://mdblist.com/preferences/) on the configure page; Watchly reads your watched history and ratings. Needs no server-side setup.
 - **Nuvio** — sign in to Nuvio on the configure page (the password goes from your browser to Nuvio, not to Watchly); Watchly reads the watched list of the profile you choose, one Watchly instance per profile if you want. Needs no server-side setup. Self-hosting Nuvio? Set `NUVIO_BASE_URL` / `NUVIO_PUBLISHABLE_KEY` to point Watchly at your backend (see [Configuration reference](#configuration-reference)).
-- **Scrob** — paste your self-hosted [Scrob](https://github.com/ellite/scrob) instance URL and your personal API key (Connections → API Key in Scrob) on the configure page; Watchly reads your watched history and ratings straight from your own server. Needs no server-side setup.
+- **Scrob** — paste your self-hosted [Scrob](https://github.com/ellite/scrob) instance URL and your personal API key (Connections → API Key in Scrob) on the configure page; Watchly reads your watched history and ratings straight from your own server. The instance must be reachable from the internet; if Watchly and Scrob share a private network, the operator sets `SCROB_ALLOW_PRIVATE_HOSTS=true` (see [Configuration reference](#configuration-reference)).
 
 A single install uses exactly one source at a time. Switching sources rebuilds your library and profile from the new account.
 
@@ -260,6 +260,7 @@ All settings are environment variables. Only `TOKEN_SALT` and `HOST_NAME` are st
 | `TRAKT_CLIENT_ID` / `TRAKT_CLIENT_SECRET` | — | Trakt OAuth app credentials; enable Trakt as a history source. The secret is only needed for legacy apps — PKCE apps (the Trakt default now) have none. |
 | `SIMKL_CLIENT_ID` / `SIMKL_CLIENT_SECRET` | — | Simkl OAuth app credentials; enable Simkl as a history source. |
 | `NUVIO_BASE_URL` / `NUVIO_PUBLISHABLE_KEY` | Nuvio cloud API / its key | Point the Nuvio history source and its sign-in flow at a self-hosted [Nuvio backend](https://github.com/NuvioMedia/self-host). Set both together — the server reads history and installs the addon, the browser creates the session. |
+| `SCROB_ALLOW_PRIVATE_HOSTS` | `false` | Scrob instance URLs are entered by users and requested by the server. Off, only public addresses are reachable. Set to `true` only on an instance whose users are all trusted with its private network, e.g. Scrob on the same LAN. |
 
 ### Tuning & behavior
 

@@ -943,6 +943,13 @@ function initializeWatchHistorySource() {
                 setValidationMessage(scrobStatusMessage, 'Enter your Scrob instance URL and API key first', 'error');
                 return;
             }
+            if (apiKey === window.STORED_SECRET) {
+                // Placeholder for the saved key, which we never received: there is
+                // nothing to validate, and the server keeps the real key on submit.
+                clearValidationMessage(scrobStatusMessage);
+                setProviderConnected('scrob', true);
+                return;
+            }
             scrobConnectBtn.disabled = true;
             try {
                 const data = await postJson('/scrob/validation', { base_url: baseUrl, api_key: apiKey });

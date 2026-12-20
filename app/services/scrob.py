@@ -1,20 +1,20 @@
 import asyncio
 import hashlib
-from datetime import datetime
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from loguru import logger
 
 from app.core.base_client import BaseClient
-from app.core.constants import DEFAULT_CONCURRENCY_LIMIT
-from app.models.history import WatchHistory, WatchHistoryItem
-
-if TYPE_CHECKING:
-    from app.services.tmdb.service import TMDBService
+from app.core.config import settings
+from app.core.public_transport import PublicAddressTransport
+from app.models.history import WatchHistory, WatchHistoryItem, parse_iso_datetime
+from app.services.tmdb.service import TMDBService, resolve_imdb_ids
 
 # Scrob's documented maximum page size, so this is the fewest requests possible.
 HISTORY_PAGE_SIZE = 100
-# Backstop against a pagination contract change turning the loop endless.
+# Backstop against a pagination contract change turning the loop endless. One
+# event per episode, so 100 pages is 10k plays. /history is newest first, so a
+# longer history loses its oldest plays, not the recent ones.
 MAX_HISTORY_PAGES = 100
 # Scrob's FastAPI backend serves /history and /ratings directly, but it is
 # internal-only (localhost). The web UI fronts it with a proxy: API clients
@@ -30,11 +30,19 @@ class ScrobService:
     Every user runs their own instance, so the base URL is a credential like
     the key: each call builds a short-lived client against it. The key travels
     in the X-Api-Key header, never in the URL.
+
+    The URL is user input that this server requests, on every fetch and refresh.
+    Unless the operator allows private hosts, the transport connects to public
+    addresses only. Redirects are never followed: one would carry the key to
+    wherever it points, past the address check.
     """
 
     @staticmethod
     def _client(base_url: str) -> BaseClient:
-        return BaseClient(base_url=base_url.rstrip("/"), timeout=20.0, max_retries=3)
+        transport = None if settings.SCROB_ALLOW_PRIVATE_HOSTS else PublicAddressTransport()
+        return BaseClient(
+            base_url=base_url.rstrip("/"), timeout=20.0, max_retries=3, follow_redirects=False, transport=transport
+        )
 
     @staticmethod
     def _headers(api_key: str) -> dict[str, str]:
@@ -58,7 +66,7 @@ class ScrobService:
         if not isinstance(data, dict):
             raise ValueError("Scrob did not return JSON; check the base URL (the web UI root, not the backend)")
 
-    async def get_history(self, base_url: str, api_key: str, tmdb_service: "TMDBService") -> WatchHistory:
+    async def get_history(self, base_url: str, api_key: str, tmdb_service: TMDBService) -> WatchHistory:
         """Watched movies and shows of one Scrob account, keyed on IMDb ids.
 
         A failed endpoint raises rather than degrading to an empty list: an empty
@@ -86,7 +94,7 @@ class ScrobService:
                 key = f"tmdb:{media.get('show_tmdb_id')}" if media.get("show_tmdb_id") else None
                 self._merge(items, key, "series", media.get("show_title"), event.get("watched_at"))
 
-        for rating in (ratings.get("results") or []) if isinstance(ratings, dict) else []:
+        for rating in ratings["results"]:
             media = rating.get("media") or {}
             # Season and episode ratings score at a level Watchly doesn't model;
             # only title-level ratings reach the profile.
@@ -109,14 +117,14 @@ class ScrobService:
                     rating=float(rating["rating"]),
                     watch_count=0,
                     completion=0.0,
-                    last_watched=self._parse_date(rating.get("rated_at")),
+                    last_watched=parse_iso_datetime(rating.get("rated_at")),
                     source="scrob",
                 )
             elif item.rating is None:
                 item.rating = float(rating["rating"])
 
-        resolved = await self._resolve_imdb_ids(items, tmdb_service)
-        logger.info(f"Scrob history: {len(resolved)} items ({len(ratings.get('results') or [])} rated rows)")
+        resolved = await resolve_imdb_ids(items, tmdb_service)
+        logger.info(f"Scrob history: {len(resolved)} items ({len(ratings['results'])} rated rows)")
         return WatchHistory(items=resolved, source="scrob")
 
     async def _get_all_events(self, client: BaseClient, api_key: str) -> list[dict[str, Any]]:
@@ -131,7 +139,7 @@ class ScrobService:
             if page >= int(data.get("total_pages") or 1):
                 return events
 
-        logger.warning(f"Scrob /history: stopped at the {MAX_HISTORY_PAGES}-page cap")
+        logger.warning(f"Scrob /history: stopped at the {MAX_HISTORY_PAGES}-page cap; older plays left out")
         return events
 
     @staticmethod
@@ -146,7 +154,7 @@ class ScrobService:
     def _merge(items: dict[str, WatchHistoryItem], key: str | None, mtype: str, name: Any, watched_at: Any) -> None:
         if not key:
             return
-        last_watched = ScrobService._parse_date(watched_at)
+        last_watched = parse_iso_datetime(watched_at)
         existing = items.get(key)
         if existing is None:
             items[key] = WatchHistoryItem(
@@ -164,40 +172,6 @@ class ScrobService:
             existing.watch_count += 1
         if last_watched and (existing.last_watched is None or last_watched > existing.last_watched):
             existing.last_watched = last_watched
-
-    @staticmethod
-    async def _resolve_imdb_ids(
-        items: dict[str, WatchHistoryItem], tmdb_service: "TMDBService"
-    ) -> list[WatchHistoryItem]:
-        """Scrob keys media on TMDB ids; IMDb ids are present but optional."""
-        resolved: list[WatchHistoryItem] = []
-        pending: list[WatchHistoryItem] = []
-        for key, item in items.items():
-            if key.startswith("tt"):
-                resolved.append(item)
-            elif key.startswith("tmdb:"):
-                pending.append(item)
-
-        sem = asyncio.Semaphore(DEFAULT_CONCURRENCY_LIMIT)
-
-        async def lookup(item: WatchHistoryItem) -> str | None:
-            async with sem:
-                return await tmdb_service.get_imdb_id(item.type, int(item.imdb_id[5:]))
-
-        for item, imdb_id in zip(pending, await asyncio.gather(*(lookup(item) for item in pending))):
-            if imdb_id:
-                item.imdb_id = imdb_id
-                resolved.append(item)
-        return resolved
-
-    @staticmethod
-    def _parse_date(date_str: str | None) -> datetime | None:
-        if not date_str:
-            return None
-        try:
-            return datetime.fromisoformat(str(date_str).replace("Z", "+00:00"))
-        except ValueError:
-            return None
 
     @staticmethod
     def account_identity(base_url: str, api_key: str) -> str:

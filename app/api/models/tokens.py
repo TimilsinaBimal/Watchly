@@ -2,7 +2,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from app.core.settings import DEFAULT_YEAR_MIN, CatalogConfig, LLMConfig, PosterRatingConfig
+from app.core.settings import DEFAULT_YEAR_MIN, CatalogConfig, LLMConfig, PosterRatingConfig, ScrobBaseUrl
 
 
 class TokenRequest(BaseModel):
@@ -38,7 +38,7 @@ class TokenRequest(BaseModel):
     )
     simkl_access_token: str | None = Field(default=None, description="Simkl OAuth access token")
     mdblist_api_key: str | None = Field(default=None, description="MDBList API key")
-    scrob_base_url: str | None = Field(default=None, description="Scrob instance URL")
+    scrob_base_url: ScrobBaseUrl | None = Field(default=None, description="Scrob instance URL")
     scrob_api_key: str | None = Field(default=None, description="Scrob per-user API key")
     nuvio_access_token: str | None = Field(default=None, description="Nuvio session access token")
     nuvio_refresh_token: str | None = Field(default=None, description="Nuvio session refresh token")
