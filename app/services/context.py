@@ -97,7 +97,9 @@ async def load_user_context(
         library = cached
         if not library:
             library = await fetch_library_for_source(configured_source, user_settings, token, bundle, auth_key)
-            if library is not None:
+            # The Stremio fallback serves this request only: cached, it would be
+            # dropped as a source mismatch by the very next one.
+            if library is not None and library.source == configured_source:
                 await user_cache.set_library_items(token, library)
 
         if not library:

@@ -61,15 +61,15 @@ class AuthService:
         if email and password:
             try:
                 new_key = await bundle.auth.login(email, password)
-                if token and new_key != auth_key:
-                    existing_data = await self.get_credentials(token)
-                    if existing_data:
-                        existing_data["authKey"] = new_key
-                        await token_store.update_user_data(token, existing_data)
-                return new_key
             except Exception as e:
                 logger.error(f"Stremio login failed: {e}")
                 return None
+            if token and new_key != auth_key:
+                existing_data = await self.get_credentials(token)
+                if existing_data:
+                    existing_data["authKey"] = new_key
+                    await token_store.update_user_data(token, existing_data)
+            return new_key
 
         return None
 
@@ -446,6 +446,7 @@ class AuthService:
             year_max=payload.year_max,
             popularity=payload.popularity,
             sorting_order=payload.sorting_order,
+            digital_release_only=payload.digital_release_only,
             simkl_api_key=unmasked("simkl_api_key", payload.simkl_api_key),
             llm=self._unmask_nested_key(payload.llm, self._stored_llm(stored)),
             gemini_api_key=unmasked("gemini_api_key", payload.gemini_api_key),

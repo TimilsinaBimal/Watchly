@@ -245,3 +245,15 @@ def test_ratings_still_map_to_buckets():
     assert [i.id for i in collection.loved] == ["tt9.5"]
     assert [i.id for i in collection.liked] == ["tt7.5"]
     assert [i.id for i in collection.watched] == ["tt4.0"]
+
+
+def test_rerating_inside_a_bucket_rebuilds_the_profile(fake_redis):
+    """The rating sets the weight, so a watched title going from unrated to 2/10
+    changes the profile even though it never leaves the watched bucket."""
+    seed_cached_profile(library(watched=["tt1"]))
+    svc, calls = service()
+    rated = StremioLibraryItem(_id="tt1", type="movie", name="tt1", temp=False, removed=False, _rating=2.0)
+
+    build(svc, LibraryCollection(watched=[rated], source="trakt"))
+
+    assert calls["full"] == ["movie"]
