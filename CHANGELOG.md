@@ -1,13 +1,6 @@
 # Changelog
 
-## Unreleased
-
-### Fixed
-
-- Trakt, Simkl and MDBList ratings below 7 no longer count like an unrated watch. Every explicit rating now weighs on the rating scale, so a title rated 1–4 pulls the profile away from its genres, keywords and cast instead of towards them, and an 8 or a 10 weighs more than a 7 or a 9 (#213).
-- Trakt shows no longer count as loved after two watched episodes. A show's Trakt play count sums its episodes, so it passed the unrated rewatch check; shows now count as one watch like Simkl ones, and only a rating of 9 or 10 makes them loved (#216).
-- A Trakt, Simkl, MDBList or Nuvio outage no longer replaces the cached library with the Stremio one for accounts that also have a Stremio session. The fallback still serves the request, but it is no longer cached, and the scheduled refresh keeps the last good library and profiles.
-- The scheduled refresh now refetches the watch history for Trakt, Simkl, MDBList and Nuvio accounts, not only Stremio. It rebuilt the rows from the history cached at setup, so titles watched since kept showing up in Top Picks until a manual dashboard refresh (#224).
+## 1.19.0 - 2026-12-20
 
 ### Added
 
@@ -15,6 +8,12 @@
 - An opt-in "Only movies with a digital release" toggle under Discovery. When on, movie rows skip titles that are still cinema-only or not released at all: TMDB home-release dates (digital, disc, TV) decide, older titles always count as released, and rows fetch extra candidates so they don't come back short. Series rows and "Watch it again" are unaffected (#80).
 - Scrob as a watch history source: connect a self-hosted [Scrob](https://github.com/ellite/scrob) instance with its URL and your API key, and Watchly reads your watched history and ratings from it. The instance must be reachable from the internet unless the operator sets `SCROB_ALLOW_PRIVATE_HOSTS=true`; private, loopback and link-local addresses are refused otherwise (#203).
 
+### Fixed
+
+- Trakt, Simkl and MDBList ratings below 7 no longer count like an unrated watch. Every explicit rating now weighs on the rating scale, so a title rated 1–4 pulls the profile away from its genres, keywords and cast instead of towards them, and an 8 or a 10 weighs more than a 7 or a 9 (#213).
+- Trakt shows no longer count as loved after two watched episodes. A show's Trakt play count sums its episodes, so it passed the unrated rewatch check; shows now count as one watch like Simkl ones, and only a rating of 9 or 10 makes them loved (#216).
+- A Trakt, Simkl, MDBList or Nuvio outage no longer replaces the cached library with the Stremio one for accounts that also have a Stremio session. The fallback still serves the request, but it is no longer cached, and the scheduled refresh keeps the last good library and profiles.
+- The scheduled refresh now refetches the watch history for Trakt, Simkl, MDBList and Nuvio accounts, not only Stremio. It rebuilt the rows from the history cached at setup, so titles watched since kept showing up in Top Picks until a manual dashboard refresh (#224).
 
 ## 1.18.2 - 2026-12-12
 
