@@ -12,6 +12,7 @@ from loguru import logger
 # Ensures consistent informal (du-form) German regardless of Google Translate output.
 # French: short UI labels are ambiguous for MT (e.g. "More like" → wrong parsing of "like").
 # Italian: avoids literal MT phrasing for short UI labels.
+# Polish: concise, natural streaming UI labels and gender-neutral prefixes.
 _STATIC_TRANSLATIONS: dict[tuple[str, str], str] = {
     ("de", "Top Picks for You"): "Top Picks für dich",
     ("de", "From your favourite Creators"): "Von deinen Lieblingsschöpfern",
@@ -38,6 +39,16 @@ _STATIC_TRANSLATIONS: dict[tuple[str, str], str] = {
     ("it", "Based on what you loved"): "In base a ciò che hai adorato",
     ("it", "Based on what you liked"): "In base a ciò che ti è piaciuto",
     ("it", "Watch it again"): "Da riguardare",
+    ("pl", "Top Picks for You"): "Wybrane dla Ciebie",
+    ("pl", "Because you watched"): "Polecane po obejrzeniu:",
+    ("pl", "Because you loved"): "Dla fanów:",
+    ("pl", "More Like"): "Podobne do:",
+    ("pl", "More like"): "Podobne do:",
+    ("pl", "Genre & Keyword Catalogs"): "Gatunki i motywy",
+    ("pl", "From your favourite Creators"): "Od Twoich ulubionych twórców",
+    ("pl", "Based on what you loved"): "Podobne do Twoich ulubionych tytułów",
+    ("pl", "Based on what you liked"): "Podobne do tytułów, które lubisz",
+    ("pl", "Watch it again"): "Obejrzyj ponownie",
 }
 
 # Google's translate codes predate ISO 639-1 in a few places, and TMDB hands us the
