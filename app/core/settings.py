@@ -85,6 +85,7 @@ def get_current_year() -> int:
 
 
 DEFAULT_YEAR_MIN = 1970
+YEAR_SLIDER_FLOOR = 1900
 
 
 def get_default_year_max() -> int:

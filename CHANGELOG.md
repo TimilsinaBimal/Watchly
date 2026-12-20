@@ -2,9 +2,38 @@
 
 ## Unreleased
 
+### Fixed
+
+- Trakt shows no longer count as loved after two watched episodes. A show's Trakt play count sums its episodes, so it passed the unrated rewatch check; shows now count as one watch like Simkl ones, and only a rating of 9 or 10 makes them loved (#216).
+- A Trakt, Simkl, MDBList or Nuvio outage no longer replaces the cached library with the Stremio one for accounts that also have a Stremio session. The fallback still serves the request, but it is no longer cached, and the scheduled refresh keeps the last good library and profiles.
+- The scheduled refresh now refetches the watch history for Trakt, Simkl, MDBList and Nuvio accounts, not only Stremio. It rebuilt the rows from the history cached at setup, so titles watched since kept showing up in Top Picks until a manual dashboard refresh (#224).
+
 ### Added
 
+- Polish names for the built-in catalogs (Top Picks, Because you watched, Based on what you loved and the rest), written by hand instead of machine-translated.
 - An opt-in "Only movies with a digital release" toggle under Discovery. When on, movie rows skip titles that are still cinema-only or not released at all: TMDB home-release dates (digital, disc, TV) decide, older titles always count as released, and rows fetch extra candidates so they don't come back short. Series rows and "Watch it again" are unaffected (#80).
+
+
+## 1.18.2 - 2026-12-12
+
+### Fixed
+
+- Saving the configuration while Redis was unreachable reported success and handed out a manifest URL that then answered 401 on every request, or lost the link between a provider account and its settings so the next visit created a duplicate. A failed save now returns an error asking to try again (#223).
+
+## 1.18.1 - 2026-12-12
+
+### Changed
+
+- The release-year slider on the configure page now reaches back to 1900 instead of stopping at 1970. The default range still starts at 1970, so existing and new accounts get the same rows until the left end is moved (#226).
+
+### Fixed
+
+- "Because you watched this title" rows. A watched item that arrived without a title, as Nuvio's watch-progress entries do, now gets its title from TMDB for the row name (#219, #220).
+- The Anthropic provider for AI catalog titles. Every call failed before a request was sent, so key validation always answered "Could not generate with this key/model" and rows kept their template names. The locked `pydantic-ai-slim` could not build messages for the `anthropic` 2.x SDK; it is now upgraded (#227).
+
+### Security
+
+- Upgraded the locked dependencies to pick up upstream security fixes.
 
 ## 1.18.0 - 2026-11-13
 
