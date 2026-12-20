@@ -11,6 +11,7 @@ from app.services.profile.constants import (
     RUNTIME_BUCKET_SHORT_MAX_SERIES,
 )
 from app.services.profile.scorer import ProfileScorer
+from app.services.recommendation.digital_release import drop_unreleased_movies
 from app.services.recommendation.filtering import (
     RecommendationFiltering,
     apply_discover_filters,
@@ -143,6 +144,8 @@ class ThemeBasedService:
             for item in expanded:
                 item["_discovery_tier"] = "expanded"
             candidates.extend(expanded)
+
+        candidates = await drop_unreleased_movies(candidates, self.tmdb_service, self.user_settings, content_type)
 
         # 5. Weighted Scoring
         scored = []
