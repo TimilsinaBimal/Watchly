@@ -5,7 +5,7 @@ from loguru import logger
 
 from app.core.base_client import BaseClient
 from app.core.config import settings
-from app.models.history import WatchHistory, WatchHistoryItem
+from app.models.history import WatchHistory, WatchHistoryItem, parse_iso_datetime
 
 # Trakt's own maximum page size, so this is the fewest requests possible.
 HISTORY_PAGE_LIMIT = 100
@@ -134,7 +134,7 @@ class TraktService:
                     rating=ratings.get(imdb_id),
                     watch_count=entry.get("plays", 1),
                     completion=1.0,
-                    last_watched=self._parse_date(entry.get("last_watched_at")),
+                    last_watched=parse_iso_datetime(entry.get("last_watched_at")),
                     source="trakt",
                 )
             )
@@ -155,7 +155,7 @@ class TraktService:
                     # would pass the >=2 rewatch-as-loved proxy. Same as Simkl.
                     watch_count=1,
                     completion=1.0,
-                    last_watched=self._parse_date(entry.get("last_watched_at")),
+                    last_watched=parse_iso_datetime(entry.get("last_watched_at")),
                     source="trakt",
                 )
             )
@@ -176,7 +176,7 @@ class TraktService:
                     rating=float(item.get("rating", 0)),
                     watch_count=0,
                     completion=0.0,
-                    last_watched=self._parse_date(item.get("rated_at")),
+                    last_watched=parse_iso_datetime(item.get("rated_at")),
                     source="trakt",
                 )
             )
@@ -190,17 +190,6 @@ class TraktService:
         # arrays which BaseClient parses to list — but its type is annotated as
         # dict. Accept either shape defensively.
         return result if isinstance(result, list) else []
-
-    @staticmethod
-    def _parse_date(date_str: str | None):
-        if not date_str:
-            return None
-        try:
-            from datetime import datetime
-
-            return datetime.fromisoformat(date_str.replace("Z", "+00:00"))
-        except (ValueError, TypeError):
-            return None
 
 
 trakt_service = TraktService()

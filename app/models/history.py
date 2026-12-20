@@ -4,6 +4,15 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 
+def parse_iso_datetime(value: str | None) -> datetime | None:
+    if not value:
+        return None
+    try:
+        return datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
 class WatchHistoryItem(BaseModel):
     """Unified watch history item from any source (Stremio, Trakt, Simkl, MDBList, Nuvio, Scrob)."""
 

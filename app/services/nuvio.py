@@ -1,16 +1,13 @@
 import asyncio
 from datetime import datetime, timezone
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from loguru import logger
 
 from app.core.base_client import BaseClient
 from app.core.config import settings
-from app.core.constants import DEFAULT_CONCURRENCY_LIMIT
 from app.models.history import WatchHistory, WatchHistoryItem
-
-if TYPE_CHECKING:
-    from app.services.tmdb.service import TMDBService
+from app.services.tmdb.service import TMDBService, resolve_imdb_ids
 
 # Nuvio's public API (https://nuvio.tv/docs/nuvio-public-api.md): a Supabase
 # surface behind one published key. The key is a client identifier, not a secret.
@@ -96,7 +93,7 @@ class NuvioService:
         # BaseClient is annotated dict, but PostgREST RPCs return a JSON array.
         return rows if isinstance(rows, list) else []
 
-    async def get_history(self, access_token: str, profile_id: int, tmdb_service: "TMDBService") -> WatchHistory:
+    async def get_history(self, access_token: str, profile_id: int, tmdb_service: TMDBService) -> WatchHistory:
         """Watched titles of one Nuvio profile, keyed on IMDb ids.
 
         Nuvio has no ratings, so every title lands in "watched"; a series counts
@@ -125,7 +122,7 @@ class NuvioService:
             if completion >= FINISHED_COMPLETION:
                 self._merge(items, row, completion, row.get("last_watched"))
 
-        resolved = await self._resolve_imdb_ids(items, tmdb_service)
+        resolved = await resolve_imdb_ids(items, tmdb_service)
         logger.info(f"Nuvio history: {len(resolved)} of {len(items)} titles resolved to IMDb ids")
         return WatchHistory(items=resolved, source="nuvio")
 
@@ -152,31 +149,6 @@ class NuvioService:
         existing.completion = max(existing.completion, completion)
         if last_watched and (existing.last_watched is None or last_watched > existing.last_watched):
             existing.last_watched = last_watched
-
-    @staticmethod
-    async def _resolve_imdb_ids(
-        items: dict[str, WatchHistoryItem], tmdb_service: "TMDBService"
-    ) -> list[WatchHistoryItem]:
-        """Nuvio stores whatever id the producing addon used: `tt…` or `tmdb:…`."""
-        resolved: list[WatchHistoryItem] = []
-        pending: list[WatchHistoryItem] = []
-        for content_id, item in items.items():
-            if content_id.startswith("tt"):
-                resolved.append(item)
-            elif content_id.startswith("tmdb:") and content_id[5:].isdigit():
-                pending.append(item)
-
-        sem = asyncio.Semaphore(DEFAULT_CONCURRENCY_LIMIT)
-
-        async def lookup(item: WatchHistoryItem) -> str | None:
-            async with sem:
-                return await tmdb_service.get_imdb_id(item.type, int(item.imdb_id[5:]))
-
-        for item, imdb_id in zip(pending, await asyncio.gather(*(lookup(item) for item in pending))):
-            if imdb_id:
-                item.imdb_id = imdb_id
-                resolved.append(item)
-        return resolved
 
 
 nuvio_service = NuvioService()
