@@ -434,6 +434,11 @@ class AuthService:
             """A sentinel means the client was never shown this secret — keep the stored one."""
             return stored.get(field) if value == STORED_SECRET_SENTINEL else value
 
+        # The stored Scrob key was typed for the stored instance. Restoring it next
+        # to another URL would hand it to a host its owner never gave it to.
+        if payload.scrob_api_key == STORED_SECRET_SENTINEL and payload.scrob_base_url != stored.get("scrob_base_url"):
+            raise HTTPException(status_code=400, detail="Enter your Scrob API key again to change the instance URL.")
+
         return UserSettings(
             stremio_profile_id=payload.stremio_profile_id,
             stremio_profile_name=payload.stremio_profile_name,

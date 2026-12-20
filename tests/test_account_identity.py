@@ -151,6 +151,33 @@ def test_scrob_only_account_minted_with_url_and_key_stored(monkeypatch):
     assert exc.value.status_code == 400
 
 
+def test_stored_scrob_key_is_not_sent_to_a_changed_instance_url(monkeypatch):
+    """The page holds only the marker for a saved key. Whoever can save the account
+    must not be able to redirect that key to another host by editing the URL."""
+    setup_fakes(monkeypatch, stremio_identity=("user123", "user@example.com", "authkey-1"))
+
+    async def probe(base_url, api_key):
+        pass
+
+    monkeypatch.setattr("app.services.auth.scrob_service.probe", probe)
+    service = AuthService()
+    saved = {"authKey": "some-key", "watch_history_source": "scrob"}
+    asyncio.run(
+        service.create_user_token(
+            TokenRequest(**saved, scrob_base_url="https://scrob.example.com", scrob_api_key="scrob-key")
+        )
+    )
+
+    same_url = TokenRequest(**saved, scrob_base_url="https://scrob.example.com", scrob_api_key=STORED_SECRET_SENTINEL)
+    _, _, user_settings = asyncio.run(service.create_user_token(same_url))
+    assert user_settings.scrob_api_key == "scrob-key"
+
+    moved = TokenRequest(**saved, scrob_base_url="https://evil.example.net", scrob_api_key=STORED_SECRET_SENTINEL)
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(service.create_user_token(moved))
+    assert exc.value.status_code == 400
+
+
 def test_each_nuvio_profile_is_its_own_account(monkeypatch):
     fake = setup_fakes(monkeypatch)
     service = AuthService()
