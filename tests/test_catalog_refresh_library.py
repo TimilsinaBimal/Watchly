@@ -5,9 +5,11 @@ import pytest
 from app.core.settings import get_default_settings
 from app.models.library import LibraryCollection, StremioLibraryItem
 from app.services import catalog_updater as catalog_updater_module
+from app.services import context as context_module
 from app.services import manifest as manifest_module
 from app.services.catalog_updater import catalog_updater
 from app.services.manifest import manifest_service
+from app.services.profile.service import ProfileService
 from app.services.token_store import token_store
 from app.services.user_cache import user_cache
 
@@ -105,10 +107,15 @@ def use_stremio(monkeypatch, stored_key_valid: bool):
         async def update_catalogs(self, auth_key, catalogs):
             return True
 
+    class Library:
+        async def get_library_items(self, auth_key):
+            return library_of("tt9999999", source="stremio")
+
     class Bundle:
         def __init__(self):
             self.auth = Auth()
             self.addons = Addons()
+            self.library = Library()
 
         async def close(self):
             pass
@@ -188,3 +195,24 @@ def test_failed_refetch_keeps_the_cached_library(refresh, monkeypatch):
     assert asyncio.run(catalog_updater.refresh_catalogs_for_credentials(TOKEN, credentials, update_timestamp=False))
 
     assert refresh.manifest == [["tt0000001"]]
+
+
+def test_stremio_fallback_is_not_cached_over_an_external_library(refresh, monkeypatch):
+    """When the external fetch fails, an account that also has a Stremio session gets
+    the Stremio library back as a fallback. That is a different source: caching it
+    would replace the Trakt library and rebuild the profiles from the wrong history."""
+    use_stremio(monkeypatch, stored_key_valid=True)
+    credentials = asyncio.run(stored_credentials(watch_history_source="trakt"))
+    asyncio.run(user_cache.set_library_items(TOKEN, library_of("tt0000001", source="trakt")))
+
+    async def trakt_outage(self, source, user_settings, token=None):
+        return None
+
+    monkeypatch.setattr(ProfileService, "fetch_external_library", trakt_outage)
+    monkeypatch.setattr(manifest_module, "fetch_library_for_source", context_module.fetch_library_for_source)
+
+    assert asyncio.run(catalog_updater.refresh_catalogs_for_credentials(TOKEN, credentials, update_timestamp=False))
+
+    assert asyncio.run(user_cache.get_library_items(TOKEN)).source == "trakt"
+    assert refresh.manifest == [["tt0000001"]]
+    assert refresh.profiles == {}

@@ -106,8 +106,8 @@ class CatalogUpdater:
             # re-fetched only when it is missing — every read renews its TTL. For an
             # active user this is the one place new watches reach the library and
             # the profiles, so refetch before rebuilding, whatever the source. A failed
-            # fetch is never cached over the library: every provider raises instead of
-            # returning an empty history, and cache_library_and_profiles skips a None.
+            # fetch is never cached over the library: cache_library_and_profiles skips
+            # a None and a Stremio fallback returned for another source.
             await manifest_service.cache_library_and_profiles(bundle, auth_key, user_settings, token)
 
             # Force a rebuild: this job exists to push a *fresh* catalog list to
