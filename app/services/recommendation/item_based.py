@@ -3,6 +3,7 @@ from typing import Any
 
 from loguru import logger
 
+from app.services.recommendation.digital_release import drop_unreleased_movies
 from app.services.recommendation.filtering import (
     RecommendationFiltering,
     filter_by_genres,
@@ -85,6 +86,7 @@ class ItemBasedService:
         # Filter by genres and watched items
         excluded_ids = RecommendationFiltering.get_excluded_genre_ids(self.user_settings, content_type)
         filtered = filter_by_genres(candidates, watched_tmdb, excluded_ids)
+        filtered = await drop_unreleased_movies(filtered, self.tmdb_service, self.user_settings, content_type)
 
         # Enrich metadata
         enriched = await RecommendationMetadata.fetch_batch(

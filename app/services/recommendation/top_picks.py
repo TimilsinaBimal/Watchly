@@ -10,6 +10,7 @@ from app.models.profile import TasteProfile
 from app.services.profile.scorer import ProfileScorer
 from app.services.profile.scoring import ScoringService
 from app.services.recommendation.candidate_sources import CandidateFetcher
+from app.services.recommendation.digital_release import drop_unreleased_movies
 from app.services.recommendation.diversity import apply_diversity_caps
 from app.services.recommendation.filtering import filter_watched_by_imdb
 from app.services.recommendation.metadata import RecommendationMetadata
@@ -67,6 +68,9 @@ class TopPicksService:
 
         # 2. Filter out watched items
         filtered_candidates = [item for item in all_candidates.values() if item.get("id") not in watched_tmdb]
+        filtered_candidates = await drop_unreleased_movies(
+            filtered_candidates, self.tmdb_service, self.user_settings, content_type
+        )
         logger.info(f"Found {len(filtered_candidates)} candidates after filtering out watched items and user settings")
 
         # 3. Score all candidates with profile

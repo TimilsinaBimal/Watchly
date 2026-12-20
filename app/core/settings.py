@@ -85,6 +85,7 @@ def get_current_year() -> int:
 
 
 DEFAULT_YEAR_MIN = 1970
+YEAR_SLIDER_FLOOR = 1900
 
 
 def get_default_year_max() -> int:
@@ -120,6 +121,10 @@ class UserSettings(BaseModel):
     )
     sorting_order: Literal["default", "movies_first", "series_first", "combined"] = Field(
         default="default", description="Order of movies and series catalogs"
+    )
+    digital_release_only: bool = Field(
+        default=False,
+        description="Movies: only recommend titles already released on digital/home media",
     )
     simkl_api_key: str | None = Field(default=None, description="Simkl API Key for the user")
     llm: LLMConfig | None = Field(default=None, description="LLM provider configuration for AI features")
