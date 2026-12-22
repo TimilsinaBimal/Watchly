@@ -68,9 +68,10 @@ class ManifestService:
         source = user_settings.watch_history_source
         logger.info(f"[{redact_token(token)}] Fetching library items from '{source}' for caching")
         library_items = await fetch_library_for_source(source, user_settings, token, bundle, auth_key)
-        if library_items is None:
-            # Caching an empty library here would replace the user's real one and
-            # empty every row until the next successful fetch.
+        if library_items is None or library_items.source != source:
+            # A failed external fetch comes back as None, or as the Stremio library
+            # when the account has a Stremio session. Caching either would replace the
+            # user's real library and rebuild the profiles from the wrong history.
             logger.warning(f"[{redact_token(token)}] Library fetch from '{source}' failed; not caching it")
             return LibraryCollection()
         await user_cache.set_library_items(token, library_items)
@@ -121,7 +122,13 @@ class ManifestService:
         try:
             # Trakt/Simkl-only accounts have no Stremio auth key but their
             # external library still drives the dynamic catalogs.
-            if ctx.auth_key or ctx.user_settings.watch_history_source in ("trakt", "simkl", "mdblist", "nuvio"):
+            if ctx.auth_key or ctx.user_settings.watch_history_source in (
+                "trakt",
+                "simkl",
+                "mdblist",
+                "nuvio",
+                "scrob",
+            ):
                 tmdb_key = resolve_tmdb_api_key(ctx.user_settings)
                 catalog_def_service = DynamicCatalogService(language=ctx.user_settings.language, tmdb_api_key=tmdb_key)
                 fetched_catalogs = await catalog_def_service.get_dynamic_catalogs(

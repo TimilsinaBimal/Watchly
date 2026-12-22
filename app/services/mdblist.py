@@ -1,11 +1,10 @@
 import asyncio
-from datetime import datetime
 from typing import Any
 
 from loguru import logger
 
 from app.core.base_client import BaseClient
-from app.models.history import WatchHistory, WatchHistoryItem
+from app.models.history import WatchHistory, WatchHistoryItem, parse_iso_datetime
 
 # MDBList's maximum page size, so this is the fewest requests possible.
 HISTORY_PAGE_LIMIT = 1000
@@ -85,7 +84,7 @@ class MDBListService:
                         # loved/liked here, as they do for Simkl shows.
                         watch_count=1,
                         completion=1.0,
-                        last_watched=self._parse_date(entry.get("last_watched_at") or entry.get("watched_at")),
+                        last_watched=parse_iso_datetime(entry.get("last_watched_at") or entry.get("watched_at")),
                         source="mdblist",
                     )
                 )
@@ -105,7 +104,7 @@ class MDBListService:
                         rating=float(entry["rating"]),
                         watch_count=0,
                         completion=0.0,
-                        last_watched=self._parse_date(entry.get("rated_at")),
+                        last_watched=parse_iso_datetime(entry.get("rated_at")),
                         source="mdblist",
                     )
                 )
@@ -120,15 +119,6 @@ class MDBListService:
     @classmethod
     def _imdb_id(cls, entry: dict[str, Any]) -> str | None:
         return (cls._media(entry).get("ids") or {}).get("imdb")
-
-    @staticmethod
-    def _parse_date(date_str: str | None) -> datetime | None:
-        if not date_str:
-            return None
-        try:
-            return datetime.fromisoformat(str(date_str).replace("Z", "+00:00"))
-        except ValueError:
-            return None
 
 
 mdblist_service = MDBListService()

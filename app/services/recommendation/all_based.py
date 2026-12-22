@@ -7,6 +7,7 @@ from app.core.settings import UserSettings
 from app.models.library import LibraryCollection
 from app.models.profile import TasteProfile
 from app.services.profile.scorer import ProfileScorer
+from app.services.recommendation.digital_release import drop_unreleased_movies
 from app.services.recommendation.filtering import (
     RecommendationFiltering,
     filter_by_genres,
@@ -139,6 +140,7 @@ class AllBasedService:
         # Filter by genres and watched items
         excluded_ids = RecommendationFiltering.get_excluded_genre_ids(self.user_settings, content_type)
         filtered = filter_by_genres(candidates, watched_tmdb, excluded_ids)
+        filtered = await drop_unreleased_movies(filtered, self.tmdb_service, self.user_settings, content_type)
 
         logger.info(f"Filtered {len(filtered)} candidates")
 

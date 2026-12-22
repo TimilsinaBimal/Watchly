@@ -97,7 +97,9 @@ async def load_user_context(
         library = cached
         if not library:
             library = await fetch_library_for_source(configured_source, user_settings, token, bundle, auth_key)
-            if library is not None:
+            # The Stremio fallback serves this request only: cached, it would be
+            # dropped as a source mismatch by the very next one.
+            if library is not None and library.source == configured_source:
                 await user_cache.set_library_items(token, library)
 
         if not library:
@@ -130,7 +132,7 @@ async def fetch_library_for_source(
     user still sees recommendations from whatever Stremio knows about them.
     Stremio: pull directly from the bundle's library service.
     """
-    if source in ("trakt", "simkl", "mdblist", "nuvio"):
+    if source in ("trakt", "simkl", "mdblist", "nuvio", "scrob"):
         from app.services.profile.service import ProfileService
 
         profile_service = ProfileService()

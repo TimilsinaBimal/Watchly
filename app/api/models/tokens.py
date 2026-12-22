@@ -2,7 +2,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from app.core.settings import DEFAULT_YEAR_MIN, CatalogConfig, LLMConfig, PosterRatingConfig
+from app.core.settings import DEFAULT_YEAR_MIN, CatalogConfig, LLMConfig, PosterRatingConfig, ScrobBaseUrl
 
 
 class TokenRequest(BaseModel):
@@ -24,6 +24,9 @@ class TokenRequest(BaseModel):
     sorting_order: Literal["default", "movies_first", "series_first", "combined"] = Field(
         default="default", description="Order of movies and series catalogs"
     )
+    digital_release_only: bool = Field(
+        default=False, description="Only include movies already released on digital/home media"
+    )
     simkl_api_key: str | None = Field(default=None, description="Simkl API Key for the user")
     llm: LLMConfig | None = Field(default=None, description="LLM provider configuration for AI features")
     gemini_api_key: str | None = Field(default=None, description="Legacy Gemini API key (superseded by llm)")
@@ -35,12 +38,14 @@ class TokenRequest(BaseModel):
     )
     simkl_access_token: str | None = Field(default=None, description="Simkl OAuth access token")
     mdblist_api_key: str | None = Field(default=None, description="MDBList API key")
+    scrob_base_url: ScrobBaseUrl | None = Field(default=None, description="Scrob instance URL")
+    scrob_api_key: str | None = Field(default=None, description="Scrob per-user API key")
     nuvio_access_token: str | None = Field(default=None, description="Nuvio session access token")
     nuvio_refresh_token: str | None = Field(default=None, description="Nuvio session refresh token")
     nuvio_expires_at: int | None = Field(default=None, description="Epoch seconds when the Nuvio access token expires")
     nuvio_profile_id: int | None = Field(default=None, ge=1, le=6, description="Nuvio profile index")
     nuvio_profile_name: str | None = Field(default=None, description="Nuvio profile name")
-    watch_history_source: Literal["stremio", "trakt", "simkl", "mdblist", "nuvio"] = Field(
+    watch_history_source: Literal["stremio", "trakt", "simkl", "mdblist", "nuvio", "scrob"] = Field(
         default="stremio", description="Source for watch history"
     )
 

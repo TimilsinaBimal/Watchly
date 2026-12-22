@@ -16,19 +16,31 @@ class BaseClient:
     """
 
     def __init__(
-        self, base_url: str = "", timeout: float = 10.0, max_retries: int = 3, headers: dict[str, str] | None = None
+        self,
+        base_url: str = "",
+        timeout: float = 10.0,
+        max_retries: int = 3,
+        headers: dict[str, str] | None = None,
+        follow_redirects: bool = True,
+        transport: httpx.AsyncBaseTransport | None = None,
     ):
         self.base_url = base_url
         self.timeout = timeout
         self.max_retries = max_retries
         self.headers = headers or {}
+        self.follow_redirects = follow_redirects
+        self.transport = transport
         self._client: httpx.AsyncClient | None = None
 
     async def get_client(self) -> httpx.AsyncClient:
         """Get or create the httpx.AsyncClient instance."""
         if self._client is None or self._client.is_closed:
             self._client = httpx.AsyncClient(
-                base_url=self.base_url, timeout=self.timeout, headers=self.headers, follow_redirects=True
+                base_url=self.base_url,
+                timeout=self.timeout,
+                headers=self.headers,
+                follow_redirects=self.follow_redirects,
+                transport=self.transport,
             )
         return self._client
 

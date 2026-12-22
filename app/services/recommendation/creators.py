@@ -6,6 +6,7 @@ from loguru import logger
 
 from app.core.settings import UserSettings
 from app.models.profile import TasteProfile
+from app.services.recommendation.digital_release import drop_unreleased_movies
 from app.services.recommendation.filtering import RecommendationFiltering, filter_watched_by_imdb
 from app.services.recommendation.metadata import RecommendationMetadata
 from app.services.recommendation.utils import content_type_to_mtype
@@ -147,6 +148,8 @@ class CreatorsService:
                 continue
 
             filtered.append(item)
+
+        filtered = await drop_unreleased_movies(filtered, self.tmdb_service, self.user_settings, content_type)
 
         # Enrich metadata
         enriched = await RecommendationMetadata.fetch_batch(

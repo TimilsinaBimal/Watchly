@@ -315,14 +315,15 @@ class UserCacheService:
 
         Buckets, not just ids: for Trakt and Simkl the rating *is* the signal
         (>=9 loved, 7-8.9 liked), so an id-only digest reads a re-rating as no
-        change at all. Written last-wins in strength order so an item that
-        somehow appears in two buckets resolves to the strongest.
+        change at all. An external rating is part of the value ("w2", "l9.5")
+        because it sets the weight inside a bucket too. Written last-wins in
+        strength order so an item that somehow appears in two buckets resolves to
+        the strongest.
         """
         return {
-            **{i.id: "a" for i in typed.added},
-            **{i.id: "w" for i in typed.watched},
-            **{i.id: "k" for i in typed.liked},
-            **{i.id: "l" for i in typed.loved},
+            item.id: bucket if item.rating is None else f"{bucket}{item.rating:g}"
+            for bucket, items in (("a", typed.added), ("w", typed.watched), ("k", typed.liked), ("l", typed.loved))
+            for item in items
         }
 
     async def get_library_buckets(self, token: str, content_type: str) -> dict[str, str] | None:

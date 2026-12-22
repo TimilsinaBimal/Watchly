@@ -90,12 +90,15 @@ function getRequestPayload() {
         year_max: yearMaxOrNull(),
         popularity: document.getElementById('popularitySelect')?.value || 'balanced',
         sorting_order: document.getElementById('sortingOrderSelect')?.value || 'default',
+        digital_release_only: document.getElementById('digitalReleaseOnly')?.checked || false,
         poster_rating_provider: document.getElementById('posterRatingProvider')?.value || '',
         poster_rating_api_key: document.getElementById('posterRatingApiKey')?.value.trim() || '',
         poster_rating_url_template: document.getElementById('posterRatingUrlTemplate')?.value.trim() || '',
         tmdb_api_key: document.getElementById('tmdbApiKey')?.value.trim() || '',
         simkl_api_key: document.getElementById('simklApiKey')?.value.trim() || '',
         mdblist_api_key: document.getElementById('mdblistApiKey')?.value.trim() || '',
+        scrob_base_url: document.getElementById('scrobBaseUrl')?.value.trim() || '',
+        scrob_api_key: document.getElementById('scrobApiKey')?.value.trim() || '',
         llm_provider: document.getElementById('llmProvider')?.value || '',
         llm_api_key: document.getElementById('llmApiKey')?.value.trim() || '',
         llm_model: document.getElementById('llmModel')?.value.trim() || '',
@@ -136,6 +139,7 @@ function buildTokenPayload(formData) {
         year_max: formData.year_max,
         popularity: formData.popularity,
         sorting_order: formData.sorting_order,
+        digital_release_only: formData.digital_release_only === true,
         poster_rating: posterRating || null,
         tmdb_api_key: formData.tmdb_api_key || undefined,
         simkl_api_key: formData.simkl_api_key,
@@ -154,6 +158,8 @@ function buildTokenPayload(formData) {
         trakt_token_expires_at: window._watchlyOAuth?.trakt?.expires_at || undefined,
         simkl_access_token: window._watchlyOAuth?.simkl?.access_token || undefined,
         mdblist_api_key: formData.mdblist_api_key || undefined,
+        scrob_base_url: formData.scrob_base_url || undefined,
+        scrob_api_key: formData.scrob_api_key || undefined,
         nuvio_access_token: window._watchlyOAuth?.nuvio?.access_token || undefined,
         nuvio_refresh_token: window._watchlyOAuth?.nuvio?.refresh_token || undefined,
         nuvio_expires_at: window._watchlyOAuth?.nuvio?.expires_at || undefined,
@@ -166,15 +172,16 @@ function validateFormData(formData) {
     const hasSimkl = !!window._watchlyOAuth?.simkl?.access_token;
     const hasMdblist = !!formData.mdblist_api_key;
     const hasNuvio = !!window._watchlyOAuth?.nuvio?.access_token;
+    const hasScrob = !!(formData.scrob_base_url && formData.scrob_api_key);
 
-    if (!hasStremio && !hasTrakt && !hasSimkl && !hasMdblist && !hasNuvio) {
-        showError('generalError', 'Connect at least one account: Stremio, Trakt, Simkl, MDBList or Nuvio.');
+    if (!hasStremio && !hasTrakt && !hasSimkl && !hasMdblist && !hasNuvio && !hasScrob) {
+        showError('generalError', 'Connect at least one account: Stremio, Trakt, Simkl, MDBList, Nuvio or Scrob.');
         switchSection('login');
         return false;
     }
 
     if (formData.watch_history_source === 'stremio' && !hasStremio) {
-        showError('generalError', 'Login with Stremio, or pick Trakt, Simkl, MDBList or Nuvio as your watch history source.');
+        showError('generalError', 'Login with Stremio, or pick Trakt, Simkl, MDBList, Nuvio or Scrob as your watch history source.');
         switchSection('login');
         return false;
     }
@@ -249,6 +256,8 @@ function initializeFormSubmission() {
                     profilePayload.trakt_token_expires_at = undefined;
                     profilePayload.simkl_access_token = undefined;
                     profilePayload.mdblist_api_key = undefined;
+                    profilePayload.scrob_base_url = undefined;
+                    profilePayload.scrob_api_key = undefined;
                     if (batchProvider === 'nuvio') {
                         profilePayload.authKey = undefined;
                         profilePayload.email = undefined;
@@ -916,6 +925,58 @@ function initializeWatchHistorySource() {
             if (mdblistKeyInput) mdblistKeyInput.value = '';
             if (mdblistStatus) mdblistStatus.textContent = 'MDBList';
             setProviderConnected('mdblist', false);
+        });
+    }
+
+    const scrobUrlInput = document.getElementById('scrobBaseUrl');
+    const scrobKeyInput = document.getElementById('scrobApiKey');
+    const scrobConnectBtn = document.getElementById('scrobConnectBtn');
+    const scrobStatusMessage = document.getElementById('scrobStatusMessage');
+    const scrobStatus = document.getElementById('scrobStatus');
+    const scrobLogoutBtn = document.getElementById('scrobLogoutBtn');
+
+    if (scrobConnectBtn) {
+        scrobConnectBtn.addEventListener('click', async () => {
+            const baseUrl = scrobUrlInput?.value.trim();
+            const apiKey = scrobKeyInput?.value.trim();
+            if (!baseUrl || !apiKey) {
+                setValidationMessage(scrobStatusMessage, 'Enter your Scrob instance URL and API key first', 'error');
+                return;
+            }
+            if (apiKey === window.STORED_SECRET) {
+                // Placeholder for the saved key, which we never received: there is
+                // nothing to validate, and the server keeps the real key on submit.
+                clearValidationMessage(scrobStatusMessage);
+                setProviderConnected('scrob', true);
+                return;
+            }
+            scrobConnectBtn.disabled = true;
+            try {
+                const data = await postJson('/scrob/validation', { base_url: baseUrl, api_key: apiKey });
+                if (!data.valid) {
+                    setValidationMessage(scrobStatusMessage, data.message || 'Invalid Scrob instance or API key', 'error');
+                    return;
+                }
+                clearValidationMessage(scrobStatusMessage);
+                if (scrobStatus) scrobStatus.textContent = data.message;
+                setProviderConnected('scrob', true);
+                if (!appState?.auth?.loggedIn) {
+                    recallProviderAccount('scrob', { base_url: baseUrl, api_key: apiKey });
+                }
+            } catch (e) {
+                setValidationMessage(scrobStatusMessage, 'Could not reach the server. Try again.', 'error');
+            } finally {
+                scrobConnectBtn.disabled = false;
+            }
+        });
+    }
+
+    if (scrobLogoutBtn) {
+        scrobLogoutBtn.addEventListener('click', () => {
+            if (scrobUrlInput) scrobUrlInput.value = '';
+            if (scrobKeyInput) scrobKeyInput.value = '';
+            if (scrobStatus) scrobStatus.textContent = 'Scrob';
+            setProviderConnected('scrob', false);
         });
     }
 

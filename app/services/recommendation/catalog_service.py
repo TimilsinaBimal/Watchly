@@ -19,6 +19,7 @@ from app.services.profile.service import ProfileService
 from app.services.recommendation.all_based import AllBasedService
 from app.services.recommendation.catalog_utils import clean_meta, shuffle_data_if_needed
 from app.services.recommendation.creators import CreatorsService
+from app.services.recommendation.digital_release import drop_unreleased_movies
 from app.services.recommendation.item_based import ItemBasedService
 from app.services.recommendation.rewatch import RewatchService
 from app.services.recommendation.theme_based import ThemeBasedService
@@ -323,6 +324,7 @@ class CatalogService:
 
             from app.services.recommendation.metadata import RecommendationMetadata
 
+            items = await drop_unreleased_movies(items, tmdb_service, user_settings, content_type)
             return await RecommendationMetadata.fetch_batch(tmdb_service, items, content_type, user_settings=None)
         except Exception as e:
             logger.warning(f"Failed to fetch trending items: {e}")
