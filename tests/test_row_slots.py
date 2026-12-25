@@ -204,3 +204,18 @@ def test_a_nameless_seed_gets_its_title_from_tmdb():
 def test_a_seed_tmdb_cannot_name_keeps_the_placeholder():
     assert nameless_seed_row(FakeTitleLookup(fail=True))["name"] == "Because you watched this title"
     assert nameless_seed_row(FakeTitleLookup(), "tt9999999")["name"] == "Because you watched this title"
+
+
+def test_a_row_with_two_genres_is_queried_for_both():
+    """One part per axis used to be emitted, and the parser keeps one value per
+    (role, axis): a row titled for two genres was fetched as the last one alone."""
+    from app.services.recommendation.theme_based import ThemeBasedService
+    from app.services.row_generator import build_row_id
+
+    row_id = build_row_id([("a", "g", 878), ("a", "g", 80), ("f", "k", 9), ("f", "k", 4), ("f", "k", 9)])
+    service = ThemeBasedService.__new__(ThemeBasedService)
+    anchors, flavors, _ = service._parse_theme_id(row_id)
+
+    assert row_id == "watchly.theme.a:g878-80.f:k9-4"
+    assert service._axes_to_params(anchors, "movie") == {"with_genres": "878|80"}
+    assert service._axes_to_params(flavors, "movie") == {"with_keywords": "9|4"}

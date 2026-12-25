@@ -62,12 +62,16 @@ def build_row_id(axes: list[tuple[str, str, Any]]) -> str:
 
     Example output: watchly.theme.a:g28.f:k1234.b:rshort
     """
+    # The parser keeps one value per (role, axis), so two genre axes would be read
+    # back as the last one alone. Values sharing a pair are joined into one part.
+    merged: dict[tuple[str, str], list[str]] = {}
+    for role, axis_type, value in axes:
+        values = value if isinstance(value, (list, tuple)) else [value]
+        merged.setdefault((role, axis_type), []).extend(str(v) for v in values)
+
     parts = ["watchly.theme"]
-    sorted_axes = sorted(axes, key=lambda x: (x[0], x[1], str(x[2])))
-    for role, axis_type, value in sorted_axes:
-        if isinstance(value, (list, tuple)):
-            value = "-".join(str(v) for v in value)
-        parts.append(f"{role}:{axis_type}{value}")
+    for (role, axis_type), values in sorted(merged.items()):
+        parts.append(f"{role}:{axis_type}{'-'.join(dict.fromkeys(values))}")
     return ".".join(parts)
 
 
