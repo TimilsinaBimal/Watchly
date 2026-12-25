@@ -63,7 +63,7 @@ class CandidateFetcher:
         )
         tasks = [self.tmdb_service.get_recommendations(tmdb_id, mtype, page=1) for tmdb_id in tmdb_ids if tmdb_id]
 
-        logger.info(f"Fetching recommendations from {len(tasks)} top library items")
+        logger.debug(f"Fetching recommendations from {len(tasks)} top library items")
         results = await asyncio.gather(*tasks, return_exceptions=True)
 
         failed_count = 0
@@ -75,7 +75,7 @@ class CandidateFetcher:
             candidates.extend(res.get("results", []))
 
         if failed_count > 0:
-            logger.info(f"{failed_count}/{len(tasks)} recommendation fetches failed (expected for items with no recs)")
+            logger.debug(f"{failed_count}/{len(tasks)} recommendation fetches failed (expected for items with no recs)")
         logger.debug(f"Fetched {len(candidates)} candidates from top items")
 
         return candidates
@@ -104,7 +104,7 @@ class CandidateFetcher:
             logger.warning("No valid IMDB IDs found for Simkl recommendations")
             return []
 
-        logger.info(f"Fetching Simkl recommendations for {len(imdb_ids)} items")
+        logger.debug(f"Fetching Simkl recommendations for {len(imdb_ids)} items")
 
         year_min = getattr(self.user_settings, "year_min", None)
         year_max = getattr(self.user_settings, "year_max", None)
@@ -122,7 +122,7 @@ class CandidateFetcher:
             logger.error(f"Error fetching Simkl recommendations: {e}")
             return []
 
-        logger.info(f"Fetched {len(candidates)} candidates from Simkl")
+        logger.debug(f"Fetched {len(candidates)} candidates from Simkl")
         return candidates
 
     def _add_discover_task(self, tasks: list, mtype: str, without_genres: str | None, **kwargs: Any) -> None:
@@ -271,7 +271,7 @@ class CandidateFetcher:
         elif simkl_api_key:
             rec_candidates = await self.fetch_simkl_recommendations(library_items, content_type, mtype)
             if not rec_candidates:
-                logger.info("Simkl returned no results, falling back to TMDB")
+                logger.debug("Simkl returned no results, falling back to TMDB")
                 rec_candidates = await self.fetch_recommendations_from_top_items(library_items, content_type, mtype)
                 rec_candidates = filter_items_by_settings(rec_candidates, self.user_settings)
         else:

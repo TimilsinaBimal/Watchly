@@ -67,7 +67,7 @@ class ThemeBasedService:
         if "era" in all_constraints:
             mandatory_filters["era"] = all_constraints["era"]
 
-        logger.info(f"Theme discovery for {theme_id}: anchors={anchors}, flavors={flavors}, fallbacks={fallbacks}")
+        logger.debug(f"Theme discovery for {theme_id}: anchors={anchors}, flavors={flavors}, fallbacks={fallbacks}")
 
         # ====================
         # PHASE 1: Combined Fetch (ALL constraints)
@@ -94,7 +94,7 @@ class ThemeBasedService:
                     item["_discovery_tier"] = "combined"
                 candidates.extend(res)
 
-        logger.info(f"Phase 1 (combined): {len(candidates)} candidates")
+        logger.debug(f"Phase 1 (combined): {len(candidates)} candidates")
 
         # ====================
         # PHASE 2: Individual Axes (if sparse)
@@ -133,7 +133,7 @@ class ThemeBasedService:
                         item["_discovery_tier"] = "individual"
                     candidates.extend(res)
 
-            logger.info(f"Phase 2 (individual): Total {len(candidates)} candidates")
+            logger.debug(f"Phase 2 (individual): Total {len(candidates)} candidates")
 
         # 4. Expansion Logic if still sparse
         if len(candidates) < limit and anchors:

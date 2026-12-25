@@ -88,7 +88,7 @@ class CreatorsService:
         if not selected_directors and not selected_cast:
             raise HTTPException(status_code=404, detail="No recurring directors or cast in profile")
 
-        logger.info(
+        logger.debug(
             f"Creators catalog: {len(selected_directors)} directors, {len(selected_cast)} cast "
             f"(profile has {len(profile.processed_items)} processed items)"
         )

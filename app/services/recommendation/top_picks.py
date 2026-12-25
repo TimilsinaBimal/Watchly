@@ -59,7 +59,7 @@ class TopPicksService:
         6. Apply creator cap and final filters
         """
         start_time = time.time()
-        logger.info(f"Starting top picks generation for {content_type}, target limit={limit}")
+        logger.debug(f"Starting top picks generation for {content_type}, target limit={limit}")
 
         mtype = content_type_to_mtype(content_type)
 
@@ -71,7 +71,7 @@ class TopPicksService:
         filtered_candidates = await drop_unreleased_movies(
             filtered_candidates, self.tmdb_service, self.user_settings, content_type
         )
-        logger.info(f"Found {len(filtered_candidates)} candidates after filtering out watched items and user settings")
+        logger.debug(f"Found {len(filtered_candidates)} candidates after filtering out watched items and user settings")
 
         # 3. Score all candidates with profile
         scored_candidates = []
@@ -89,25 +89,25 @@ class TopPicksService:
                 continue
 
         scored_candidates.sort(key=lambda x: x[0], reverse=True)
-        logger.info(f"Scored {len(scored_candidates)} candidates.")
+        logger.debug(f"Scored {len(scored_candidates)} candidates.")
 
         # 4. Apply diversity caps (cap to 3x the target so the genre cap is meaningful
         #    and we still have headroom for the post-enrichment filters)
         diversity_target = limit * 3
         result = apply_diversity_caps(scored_candidates, diversity_target, mtype, self.user_settings)
-        logger.info(f"After diversity caps: {len(result)} items")
+        logger.debug(f"After diversity caps: {len(result)} items")
 
         # 5. Enrich metadata
         enriched = await RecommendationMetadata.fetch_batch(
             self.tmdb_service, result, content_type, user_settings=self.user_settings
         )
-        logger.info(f"Enriched {len(enriched)} items with full metadata")
+        logger.debug(f"Enriched {len(enriched)} items with full metadata")
 
         # 6. Final filter
         filtered = filter_watched_by_imdb(enriched, watched_imdb)
 
         elapsed_time = time.time() - start_time
-        logger.info(
+        logger.debug(
             f"Top picks complete: {len(filtered)} items returned in {elapsed_time:.2f}s "
             f"(target: {limit}, candidates: {len(all_candidates)}, scored: {len(scored_candidates)})"
         )

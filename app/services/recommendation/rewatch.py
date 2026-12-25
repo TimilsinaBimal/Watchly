@@ -57,7 +57,7 @@ class RewatchService:
         )
         if pool.is_empty():
             # Everything was watched recently; a row of recent titles beats a blank shelf.
-            logger.info(f"All {content_type} history is inside the rewatch cooldown, ignoring it")
+            logger.debug(f"All {content_type} history is inside the rewatch cooldown, ignoring it")
             pool = LibraryCollection(loved=typed.loved, liked=typed.liked, watched=typed.watched, source=typed.source)
 
         sampled = sample_items(pool, content_type, ScoringService(), max_items=POOL_SIZE)

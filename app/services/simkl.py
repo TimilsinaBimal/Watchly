@@ -213,7 +213,7 @@ class SimklService:
             return []
 
         recommendations = item_details.get("users_recommendations", [])
-        logger.info(f"Extending simkl recommendations for {imdb_id}")
+        logger.debug(f"Extending simkl recommendations for {imdb_id}")
 
         tasks = [self.get_item_details(rec.get("ids", {}).get("simkl"), mtype, api_key) for rec in recommendations]
         results = await asyncio.gather(*tasks, return_exceptions=True)
@@ -263,7 +263,7 @@ class SimklService:
         Returns:
             List of normalized TMDB-compatible items
         """
-        logger.info(f"Fetching Simkl recommendations batch for {len(imdb_ids)} items")
+        logger.debug(f"Fetching Simkl recommendations batch for {len(imdb_ids)} items")
 
         # Step 1: Fetch item details for all source items (to get users_recommendations)
         detail_tasks = [
@@ -299,7 +299,7 @@ class SimklService:
                 if not ids.get("tmdb"):
                     needs_detail_fetch.append(simkl_id)
 
-        logger.info(
+        logger.debug(
             f"Collected {len(all_recs)} unique recommendations, " f"{len(needs_detail_fetch)} need detail fetch"
         )
 
@@ -328,7 +328,7 @@ class SimklService:
             normalized_item = normalize_simkl_to_tmdb(rec, mtype)
             normalized.append(normalized_item)
 
-        logger.info(f"Returning {len(normalized)} normalized Simkl recommendations")
+        logger.debug(f"Returning {len(normalized)} normalized Simkl recommendations")
         return normalized
 
 
