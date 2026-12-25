@@ -15,16 +15,21 @@ class RedisService:
     async def get_client(self) -> redis.Redis:
         if self._client is None:
             logger.info("Creating Redis client for RedisService")
-            self._client = redis.from_url(
+            # Blocking, so a burst past the cap queues for a connection. The plain
+            # pool raises instead, and get() turns that into None: a row burst then
+            # read as an unknown token, a missing row and a missing identity.
+            pool = redis.BlockingConnectionPool.from_url(
                 settings.REDIS_URL,
                 decode_responses=True,
                 encoding="utf-8",
                 socket_connect_timeout=5,
                 socket_timeout=5,
-                max_connections=getattr(settings, "REDIS_MAX_CONNECTIONS", 100),
+                max_connections=settings.REDIS_MAX_CONNECTIONS,
+                timeout=5,
                 health_check_interval=30,
                 socket_keepalive=True,
             )
+            self._client = redis.Redis.from_pool(pool)
         return self._client
 
     async def set(self, key: str, value: Any, ttl: int | None = None) -> bool:
