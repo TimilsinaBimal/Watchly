@@ -51,8 +51,11 @@ class NuvioService:
 
     async def refresh(self, refresh_token: str) -> dict[str, Any]:
         """New session for a refresh token. Raises when Nuvio rejects it."""
+        # One attempt: a retry after a timeout the server did act on would present
+        # a refresh token that is already spent.
         return await self.client.post(
             "/auth/v1/token",
+            max_tries=1,
             params={"grant_type": "refresh_token"},
             json={"refresh_token": refresh_token},
             headers=self._headers(),
@@ -76,6 +79,8 @@ class NuvioService:
         sort_order = max((int(row.get("sort_order") or 0) for row in rows), default=0) + 1
         await self.client.post(
             "/rest/v1/addons",
+            # One attempt: a retried insert would add the addon twice.
+            max_tries=1,
             json={
                 "user_id": user_id,
                 "profile_id": profile_id,

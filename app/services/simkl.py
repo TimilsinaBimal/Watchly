@@ -74,6 +74,8 @@ class SimklService:
         """Exchange authorization code for an access token."""
         return await self.client.post(
             "/oauth/token",
+            # One attempt: an authorization code is spent by the first request that lands.
+            max_tries=1,
             json={
                 "code": code,
                 "client_id": client_id,

@@ -45,10 +45,14 @@ class TraktService:
             creds["client_secret"] = settings.TRAKT_CLIENT_SECRET
         return creds
 
+    # Token POSTs get one attempt: a retry after a timeout the server did act on would
+    # present a code or refresh token that is already spent, and Trakt answers that
+    # with invalid_grant, which clears the stored credential.
     async def exchange_code(self, code: str, redirect_uri: str, code_verifier: str) -> dict[str, Any]:
         """Exchange authorization code for tokens."""
         return await self.client.post(
             "/oauth/token",
+            max_tries=1,
             json={
                 "code": code,
                 "code_verifier": code_verifier,
@@ -62,6 +66,7 @@ class TraktService:
         """Refresh expired Trakt access token."""
         return await self.client.post(
             "/oauth/token",
+            max_tries=1,
             json={
                 "refresh_token": refresh_token,
                 "redirect_uri": redirect_uri,
