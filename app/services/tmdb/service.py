@@ -54,7 +54,7 @@ class TMDBService:
         except httpx.HTTPStatusError as e:
             # Log 404 as warning (item just not in TMDB), 5xx as error.
             level = "warning" if e.response.status_code == 404 else "error"
-            getattr(logger, level)(f"TMDB find_by_imdb_id({imdb_id}) HTTP {e.response.status_code}: {e}")
+            getattr(logger, level)(f"TMDB find_by_imdb_id({imdb_id}) HTTP {e.response.status_code}")
             return None, None
         except Exception as e:
             logger.exception(f"Unexpected error finding TMDB ID for IMDB {imdb_id}: {e}")

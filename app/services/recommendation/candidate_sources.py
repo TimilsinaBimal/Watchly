@@ -238,7 +238,7 @@ class CandidateFetcher:
         for res in results:
             if isinstance(res, Exception):
                 failed_count += 1
-                logger.warning(f"Discover query failed: {res}")
+                logger.warning(f"Discover query failed: {type(res).__name__}")
                 continue
             candidates.extend(res.get("results", []))
 

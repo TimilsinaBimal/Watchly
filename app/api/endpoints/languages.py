@@ -13,7 +13,7 @@ async def get_languages():
         languages = await fetch_languages_list()
         return languages
     except Exception as e:
-        logger.error(f"Failed to fetch languages: {e}")
+        logger.error(f"Failed to fetch languages: {type(e).__name__}")
         raise HTTPException(status_code=502, detail="Could not reach TMDB. Please try again.")
 
 
@@ -29,5 +29,5 @@ async def get_meta_images(
         images = await tmdb_service.get_images_for_title(media_type, tmdb_id, language=language)
         return images
     except Exception as e:
-        logger.error(f"Failed to fetch images for {media_type}/{tmdb_id}: {e}")
+        logger.error(f"Failed to fetch images for {media_type}/{tmdb_id}: {type(e).__name__}")
         raise HTTPException(status_code=502, detail="Could not reach TMDB. Please try again.")

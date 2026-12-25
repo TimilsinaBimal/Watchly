@@ -15,7 +15,7 @@ async def fetch_languages_list() -> list[dict[str, str]]:
     results = await asyncio.gather(*tasks, return_exceptions=True)
     for label, r in zip(("primary_translations", "languages", "countries"), results):
         if isinstance(r, Exception):
-            logger.warning(f"TMDB {label} fetch failed: {r}")
+            logger.warning(f"TMDB {label} fetch failed: {type(r).__name__}")
     primary_translations = results[0] if not isinstance(results[0], Exception) else []
     languages = results[1] if not isinstance(results[1], Exception) else []
     countries = results[2] if not isinstance(results[2], Exception) else []

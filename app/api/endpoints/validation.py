@@ -50,7 +50,7 @@ async def validate_tmdb_api_key(data: BaseValidationInput) -> BaseValidationResp
         await client.close()
         return BaseValidationResponse(valid=True, message="TMDB API key is valid")
     except Exception as e:
-        logger.debug(f"TMDB API key validation failed: {e}")
+        logger.debug(f"TMDB API key validation failed: {type(e).__name__}")
         return BaseValidationResponse(valid=False, message="Invalid TMDB API key")
 
 
@@ -78,7 +78,7 @@ async def validate_poster_rating_api_key(payload: PosterRatingValidationInput) -
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Poster rating validation failed: {str(e)}")
+        logger.error(f"Poster rating validation failed: {type(e).__name__}")
         return BaseValidationResponse(valid=False, message="Could not validate API key. Please try again.")
 
 
@@ -139,7 +139,7 @@ async def validate_simkl_api_key(data: BaseValidationInput) -> BaseValidationRes
             return BaseValidationResponse(valid=True, message="Valid API Key")
         return BaseValidationResponse(valid=False, message="Invalid API Key")
     except Exception as e:
-        logger.error(f"Simkl validation failed: {str(e)}")
+        logger.error(f"Simkl validation failed: {type(e).__name__}")
         return BaseValidationResponse(valid=False, message="Could not validate API key. Please try again.")
 
 

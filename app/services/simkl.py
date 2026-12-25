@@ -103,7 +103,7 @@ class SimklService:
             # propagate so callers can clear the token and prompt re-auth.
             if e.response.status_code in (401, 403):
                 raise
-            logger.warning(f"Simkl trending returned {e.response.status_code}: {e}")
+            logger.warning(f"Simkl trending returned {e.response.status_code}")
             return []
         except httpx.RequestError as e:
             logger.warning(f"Simkl trending request failed: {e}")
@@ -128,7 +128,7 @@ class SimklService:
         except httpx.HTTPStatusError as e:
             if e.response.status_code in (401, 403):
                 raise
-            logger.warning(f"Simkl item details {simkl_id} returned {e.response.status_code}: {e}")
+            logger.warning(f"Simkl item details {simkl_id} returned {e.response.status_code}")
             return {}
         except httpx.RequestError as e:
             logger.warning(f"Simkl item details {simkl_id} request failed: {e}")
@@ -220,7 +220,7 @@ class SimklService:
         final_results = []
         for result in results:
             if isinstance(result, Exception):
-                logger.error(f"Error fetching details from Simkl: {result}")
+                logger.error(f"Error fetching details from Simkl: {type(result).__name__}")
                 continue
             if not result:
                 continue

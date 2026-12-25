@@ -143,7 +143,7 @@ class ItemVectorizer:
             if e.response.status_code == 404:
                 logger.debug(f"TMDB not found ({e.response.status_code}) for item {item.item.id}, skipping")
             else:
-                logger.warning(f"TMDB error {e.response.status_code} for item {item.item.id}: {e}")
+                logger.warning(f"TMDB error {e.response.status_code} for item {item.item.id}")
             return None
         except Exception as e:
             from loguru import logger

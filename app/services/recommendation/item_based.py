@@ -127,7 +127,7 @@ class ItemBasedService:
             )
             for res in results:
                 if isinstance(res, Exception):
-                    logger.warning(f"Error fetching {source_name} for {tmdb_id}: {res}")
+                    logger.warning(f"Error fetching {source_name} for {tmdb_id}: {type(res).__name__}")
                     continue
                 for item in res.get("results", []):
                     item_id = item.get("id")
