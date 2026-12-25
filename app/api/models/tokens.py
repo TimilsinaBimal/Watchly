@@ -2,7 +2,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from app.core.settings import DEFAULT_YEAR_MIN, CatalogConfig, LLMConfig, PosterRatingConfig, ScrobBaseUrl
+from app.core.settings import DEFAULT_YEAR_MIN, CatalogConfig, LLMConfig, PosterRatingConfig, ScrobBaseUrl, TasteMemory
 
 
 class TokenRequest(BaseModel):
@@ -27,6 +27,7 @@ class TokenRequest(BaseModel):
     digital_release_only: bool = Field(
         default=False, description="Only include movies already released on digital/home media"
     )
+    taste_memory: TasteMemory = Field(default="recent", description="How long a watch keeps shaping the profile")
     simkl_api_key: str | None = Field(default=None, description="Simkl API Key for the user")
     llm: LLMConfig | None = Field(default=None, description="LLM provider configuration for AI features")
     gemini_api_key: str | None = Field(default=None, description="Legacy Gemini API key (superseded by llm)")

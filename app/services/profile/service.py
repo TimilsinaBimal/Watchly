@@ -8,13 +8,14 @@ from loguru import logger
 
 from app.core.constants import NUVIO_REFRESH_LOCK_KEY
 from app.core.security import redact_token
-from app.core.settings import UserSettings, resolve_tmdb_api_key
+from app.core.settings import TasteMemory, UserSettings, resolve_tmdb_api_key
 from app.models.history import WatchHistory
 from app.models.library import LibraryCollection
 from app.models.profile import TasteProfile
 from app.services.mdblist import mdblist_service
 from app.services.nuvio import nuvio_service
 from app.services.profile.builder import ProfileBuilder
+from app.services.profile.constants import TASTE_MEMORY_DAYS
 from app.services.profile.sampling import sample_items
 from app.services.profile.scoring import ScoringService
 from app.services.profile.vectorizer import ItemVectorizer
@@ -30,11 +31,11 @@ from app.services.user_cache import user_cache
 class ProfileService:
     """Builds, updates, caches, and exposes user taste profiles."""
 
-    def __init__(self, language: str = "en-US", tmdb_api_key: str | None = None):
+    def __init__(self, language: str = "en-US", tmdb_api_key: str | None = None, taste_memory: TasteMemory = "recent"):
         self.scoring_service = ScoringService()
         tmdb_service = get_tmdb_service(language=language, api_key=tmdb_api_key)
         vectorizer = ItemVectorizer(tmdb_service)
-        self.builder = ProfileBuilder(vectorizer)
+        self.builder = ProfileBuilder(vectorizer, TASTE_MEMORY_DAYS[taste_memory])
 
     async def build_profile_from_library(
         self,

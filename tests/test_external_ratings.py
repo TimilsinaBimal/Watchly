@@ -9,7 +9,10 @@ from app.services.stremio.library import watch_history_to_library_collection
 def weights(*items: WatchHistoryItem) -> dict[str, float]:
     library = watch_history_to_library_collection(WatchHistory(items=list(items), source="trakt"))
     scoring = ScoringService()
-    return {it.id: EvidenceCalculator.calculate_evidence_weight(scoring.process_item(it)) for it in library.all_items()}
+    return {
+        it.id: EvidenceCalculator.calculate_evidence_weight(scoring.process_item(it), 30.0)
+        for it in library.all_items()
+    }
 
 
 def trakt_item(imdb_id: str, rating: float | None, watched: bool = True) -> WatchHistoryItem:

@@ -113,6 +113,9 @@ ScrobBaseUrl = Annotated[
 ]
 
 
+TasteMemory = Literal["recent", "balanced", "long"]
+
+
 class UserSettings(BaseModel):
     catalogs: list[CatalogConfig]
     stremio_profile_id: str | None = None
@@ -133,6 +136,7 @@ class UserSettings(BaseModel):
         default=False,
         description="Movies: only recommend titles already released on digital/home media",
     )
+    taste_memory: TasteMemory = Field(default="recent", description="How long a watch keeps shaping the profile")
     simkl_api_key: str | None = Field(default=None, description="Simkl API Key for the user")
     llm: LLMConfig | None = Field(default=None, description="LLM provider configuration for AI features")
     # Superseded by `llm`; kept so accounts configured before multi-provider

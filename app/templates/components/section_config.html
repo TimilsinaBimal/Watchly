@@ -155,6 +155,19 @@
                 </div>
 
                 <div>
+                    <label for="tasteMemorySelect" class="field-label">Taste memory</label>
+                    <div class="relative">
+                        <select id="tasteMemorySelect" class="input cursor-pointer appearance-none pr-10">
+                            <option value="recent" selected>Recent (The last few weeks lead)</option>
+                            <option value="balanced">Balanced (About six months)</option>
+                            <option value="long">Long (A year and more)</option>
+                        </select>
+                        {{ select_chevron() }}
+                    </div>
+                    <p class="field-hint">How long a title you watched keeps shaping your rows. Recent follows what you are into right now; Long keeps older favourites counting.</p>
+                </div>
+
+                <div>
                     <label for="sortingOrderSelect" class="field-label">Movies and series order</label>
                     <div class="relative">
                         <select id="sortingOrderSelect" class="input cursor-pointer appearance-none pr-10">

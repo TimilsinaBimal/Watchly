@@ -402,6 +402,13 @@ class AuthService:
                         f"[{redact_token(token)}] watch_history_source changed "
                         f"'{old_source}' -> '{user_settings.watch_history_source}'; cleared profile/catalog caches."
                     )
+                elif old_settings.get("taste_memory", "recent") != user_settings.taste_memory:
+                    # The decay is baked into every cached score, and an unchanged
+                    # library would otherwise reuse the profile as it is.
+                    for ct in ("movie", "series"):
+                        await _user_cache.invalidate_profile(token, ct)
+                    await _user_cache.invalidate_all_catalogs(token)
+                    logger.info(f"[{redact_token(token)}] taste_memory changed; cleared profile/catalog caches.")
             except Exception as e:
                 logger.warning(f"[{redact_token(token)}] Failed to invalidate caches on source change: {e}")
 
@@ -452,6 +459,7 @@ class AuthService:
             popularity=payload.popularity,
             sorting_order=payload.sorting_order,
             digital_release_only=payload.digital_release_only,
+            taste_memory=payload.taste_memory,
             simkl_api_key=unmasked("simkl_api_key", payload.simkl_api_key),
             llm=self._unmask_nested_key(payload.llm, self._stored_llm(stored)),
             gemini_api_key=unmasked("gemini_api_key", payload.gemini_api_key),

@@ -40,8 +40,9 @@ CAP_ERA: Final[float] = 25.0
 CAP_RUNTIME: Final[float] = 25.0
 CAP_COUNTRY: Final[float] = 20.0
 
-# Recency Decay (exponential decay parameters)
-RECENCY_HALF_LIFE_DAYS: Final[float] = 30.0
+# Recency decay per taste_memory setting: days until a watch is down to 1/e of
+# its weight (not a half-life; the weight halves after about 0.7 of this).
+TASTE_MEMORY_DAYS: Final[dict[str, float]] = {"recent": 30.0, "balanced": 180.0, "long": 365.0}
 RECENCY_DECAY_RATE: Final[float] = 0.98  # Daily decay multiplier (soft decay)
 
 # Smart Sampling

@@ -525,6 +525,8 @@ async function fetchIdentity(payload) {
             const yearMaxInput = document.getElementById('yearMax');
 
             if (s.popularity && popularitySelect) popularitySelect.value = s.popularity;
+            const tasteMemorySelect = document.getElementById('tasteMemorySelect');
+            if (s.taste_memory && tasteMemorySelect) tasteMemorySelect.value = s.taste_memory;
             if (s.year_min && yearMinInput) yearMinInput.value = s.year_min;
             if (yearMaxInput) yearMaxInput.value = s.year_max ?? yearMaxInput.max;
             if (updateYearSlider) updateYearSlider();
