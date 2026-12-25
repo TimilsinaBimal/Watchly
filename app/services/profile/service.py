@@ -103,7 +103,9 @@ class ProfileService:
                 return existing_profile, watched_tmdb, watched_imdb
 
             if plan == "incremental":
-                logger.debug(f"[{token[:8]}...] {len(new_ids)} new items for {content_type}, updating incrementally")
+                logger.debug(
+                    f"[{redact_token(token)}] {len(new_ids)} new items for {content_type}, updating incrementally"
+                )
                 sampled = sample_items(self._items_with_ids(typed, new_ids), content_type, self.scoring_service)
                 if not sampled:
                     return existing_profile, watched_tmdb, watched_imdb
@@ -115,9 +117,9 @@ class ProfileService:
                 return updated_profile, watched_tmdb, watched_imdb
 
         except Exception as e:
-            logger.warning(f"[{token[:8]}...] Incremental update failed, falling back to full rebuild: {e}")
+            logger.warning(f"[{redact_token(token)}] Incremental update failed, falling back to full rebuild: {e}")
 
-        logger.debug(f"[{token[:8]}...] Using full rebuild")
+        logger.debug(f"[{redact_token(token)}] Using full rebuild")
         profile, _, _ = await self.build_profile_from_library(library_items, content_type, stremio_service, auth_key)
         await user_cache.set_library_buckets(token, content_type, typed)
         return profile, watched_tmdb, watched_imdb
@@ -146,16 +148,16 @@ class ProfileService:
             return "full", set()
 
         if self._is_legacy_profile(existing_profile):
-            logger.debug(f"[{token[:8]}...] Legacy profile shape, falling back to full rebuild")
+            logger.debug(f"[{redact_token(token)}] Legacy profile shape, falling back to full rebuild")
             return "full", set()
 
         current_buckets = user_cache.bucket_map(typed)
         for item_id in existing_profile.processed_items:
             if item_id not in current_buckets:
-                logger.debug(f"[{token[:8]}...] Scored item left the library, falling back to full rebuild")
+                logger.debug(f"[{redact_token(token)}] Scored item left the library, falling back to full rebuild")
                 return "full", set()
             if stored_buckets.get(item_id) != current_buckets[item_id]:
-                logger.debug(f"[{token[:8]}...] Scored item was re-rated, falling back to full rebuild")
+                logger.debug(f"[{redact_token(token)}] Scored item was re-rated, falling back to full rebuild")
                 return "full", set()
 
         # New means new to the library. A title the last build saw but couldn't score
@@ -235,7 +237,7 @@ class ProfileService:
         cached = await user_cache.get_profile(token, content_type)
         if cached and getattr(cached, "source", "stremio") != source:
             logger.info(
-                f"[{token[:8]}...] Cached profile source '{cached.source}' "
+                f"[{redact_token(token)}] Cached profile source '{cached.source}' "
                 f"!= requested '{source}'; invalidating before rebuild."
             )
             await user_cache.invalidate_profile(token, content_type)
@@ -288,7 +290,7 @@ class ProfileService:
                     watch_history = await trakt_service.get_history(access_token)
                 except httpx.HTTPStatusError as e:
                     if e.response.status_code == 401 and user_settings.trakt_refresh_token and token:
-                        logger.info(f"[{token[:8]}...] Trakt 401 on get_history; attempting reactive refresh.")
+                        logger.info(f"[{redact_token(token)}] Trakt 401 on get_history; attempting reactive refresh.")
                         refreshed = await self._refresh_trakt_token(token, user_settings.trakt_refresh_token)
                         if refreshed:
                             try:
@@ -482,7 +484,9 @@ class ProfileService:
         if plan == "reuse":
             cached = await user_cache.get_profile_and_watched_sets(token, content_type)
             if cached:
-                logger.debug(f"[{token[:8]}...] {source} library unchanged; reusing cached {content_type} profile")
+                logger.debug(
+                    f"[{redact_token(token)}] {source} library unchanged; reusing cached {content_type} profile"
+                )
                 return cached
 
         elif plan == "incremental":
@@ -490,7 +494,7 @@ class ProfileService:
             scored = [self.scoring_service.process_item(item) for item in new_items]
             if scored:
                 logger.debug(
-                    f"[{token[:8]}...] {len(scored)} new {source} items, updating {content_type} incrementally"
+                    f"[{redact_token(token)}] {len(scored)} new {source} items, updating {content_type} incrementally"
                 )
                 profile = await self.builder.update_profile_incrementally(
                     existing_profile, scored, content_type=content_type
@@ -520,7 +524,7 @@ class ProfileService:
         if _time.time() < expires_at - seven_days:
             return access_token, False
 
-        logger.info(f"[{token[:8]}...] Trakt token within refresh window; refreshing proactively.")
+        logger.info(f"[{redact_token(token)}] Trakt token within refresh window; refreshing proactively.")
         refreshed = await self._refresh_trakt_token(token, user_settings.trakt_refresh_token)
         if refreshed:
             return refreshed, True
@@ -540,7 +544,7 @@ class ProfileService:
         try:
             data = await trakt_service.refresh_token(refresh_token, redirect_uri)
         except Exception as e:
-            logger.warning(f"[{token[:8]}...] Trakt refresh_token call failed: {e}")
+            logger.warning(f"[{redact_token(token)}] Trakt refresh_token call failed: {e}")
             return None
 
         new_access = data.get("access_token") or ""
@@ -549,7 +553,7 @@ class ProfileService:
         created_at = int(data.get("created_at") or _time.time())
         new_expires_at = created_at + expires_in if expires_in else 0
         if not new_access:
-            logger.warning(f"[{token[:8]}...] Trakt refresh returned no access_token.")
+            logger.warning(f"[{redact_token(token)}] Trakt refresh returned no access_token.")
             return None
 
         try:
@@ -561,9 +565,9 @@ class ProfileService:
                 settings_dict["trakt_token_expires_at"] = new_expires_at
                 credentials["settings"] = settings_dict
                 await token_store.update_user_data(token, credentials)
-                logger.info(f"[{token[:8]}...] Trakt token refreshed; new expiry={new_expires_at}.")
+                logger.info(f"[{redact_token(token)}] Trakt token refreshed; new expiry={new_expires_at}.")
         except Exception as e:
-            logger.warning(f"[{token[:8]}...] Failed to persist refreshed Trakt token: {e}")
+            logger.warning(f"[{redact_token(token)}] Failed to persist refreshed Trakt token: {e}")
 
         return new_access
 
@@ -706,6 +710,6 @@ class ProfileService:
             if mutated:
                 credentials["settings"] = settings_dict
                 await token_store.update_user_data(token, credentials)
-                logger.info(f"[{token[:8]}...] Cleared revoked {source} credentials.")
+                logger.info(f"[{redact_token(token)}] Cleared revoked {source} credentials.")
         except Exception as e:
-            logger.warning(f"[{token[:8]}...] Failed to clear revoked {source} token: {e}")
+            logger.warning(f"[{redact_token(token)}] Failed to clear revoked {source} token: {e}")
