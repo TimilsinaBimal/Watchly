@@ -96,6 +96,23 @@ def test_validation_errors_do_not_log_the_rejected_value(client):
     assert not any(SECRET in line for line in lines)
 
 
+def test_the_account_token_in_the_path_is_redacted(client):
+    from loguru import logger
+
+    token = "AbCdEf0123456789-secret-token"
+    lines = []
+    sink = logger.add(lines.append)
+    try:
+        client.get(f"/{token}/catalog/movie/nothing.json")
+        client.get("/no-such-route")
+    finally:
+        logger.remove(sink)
+
+    assert any("/AbCdEf***/catalog/movie/nothing.json -> 404" in line for line in lines)
+    assert any("/no-such-route -> 404" in line for line in lines)
+    assert not any(token in line for line in lines)
+
+
 def test_unmatched_routes_still_404(client):
     response = client.get("/no-such-route")
 
