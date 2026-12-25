@@ -1,6 +1,7 @@
 import asyncio
 from typing import Any
 
+import httpx
 from loguru import logger
 
 from app.core.constants import DEFAULT_CONCURRENCY_LIMIT
@@ -152,18 +153,28 @@ class RecommendationMetadata:
         query_type = "movie" if media_type == "movie" else "tv"
         sem = asyncio.Semaphore(DEFAULT_CONCURRENCY_LIMIT)
 
+        failures = 0
+
         async def _fetch_one(tid: int):
+            nonlocal failures
             async with sem:
                 try:
                     if query_type == "movie":
                         return await tmdb_service.get_movie_details(tid)
                     return await tmdb_service.get_tv_details(tid)
-                except Exception:
+                except httpx.HTTPError as e:
+                    # A 404 is a title TMDB dropped; anything else is TMDB failing.
+                    if not (isinstance(e, httpx.HTTPStatusError) and e.response.status_code == 404):
+                        failures += 1
                     return None
 
-        tasks = [_fetch_one(it.get("id")) for it in valid_items]
-        details_list = await asyncio.gather(*tasks, return_exceptions=True)
-        details_list = [d for d in details_list if d and not isinstance(d, Exception)]
+        details_list = [d for d in await asyncio.gather(*(_fetch_one(it["id"]) for it in valid_items)) if d]
+        # Callers cache what comes back as a fresh row for a day, so a batch that
+        # mostly failed must not come back as a short one.
+        if failures * 4 > len(valid_items):
+            raise RuntimeError(f"TMDB details failed for {failures} of {len(valid_items)} titles")
+        if failures:
+            logger.warning(f"TMDB details failed for {failures} of {len(valid_items)} titles; row built without them")
 
         language = getattr(user_settings, "language", None) or "en-US"
         mt = "movie" if media_type == "movie" else "tv"
