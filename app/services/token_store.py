@@ -14,6 +14,7 @@ from fastapi import HTTPException
 from loguru import logger
 
 from app.core.config import settings
+from app.core.constants import USER_COUNT_FRESH_KEY, USER_COUNT_KEY, USER_COUNT_TTL_SECONDS
 from app.core.security import _SECRET_NESTED_FIELDS, _SECRET_SETTINGS_FIELDS, redact_token
 from app.services.redis_service import redis_service
 from app.services.user_cache import user_cache
@@ -329,10 +330,17 @@ class TokenStore:
             logger.warning(f"Failed to invalidate user data cache during token deletion: {e}")
 
     async def count_users(self) -> int:
-        """Count total users by scanning Redis keys with the configured prefix.
+        """Total users, recounted at most every 12 hours across all workers.
 
-        Cached for 12 hours to avoid frequent Redis scans.
+        The count is a scan of the whole keyspace and both callers are public pages,
+        so the result is kept in Redis. The freshness marker doubles as the lock:
+        whoever sets it recounts, and everyone else serves the last count meanwhile.
         """
+        recount = await redis_service.set_nx(USER_COUNT_FRESH_KEY, "1", USER_COUNT_TTL_SECONDS)
+        cached = await redis_service.get(USER_COUNT_KEY)
+        if cached is not None and not recount:
+            return int(cached)
+
         try:
             client = await redis_service.get_client()
         except (redis.RedisError, OSError) as exc:
@@ -347,6 +355,7 @@ class TokenStore:
         except (redis.RedisError, OSError) as exc:
             logger.warning(f"Failed to scan for user count: {exc}")
             return 0
+        await redis_service.set(USER_COUNT_KEY, total)
         return total
 
 
