@@ -5,6 +5,7 @@ from typing import Any
 from loguru import logger
 
 from app.core.config import settings
+from app.core.constants import MANIFEST_UNTRANSLATED_TTL_SECONDS
 from app.core.security import redact_token
 from app.core.settings import UserSettings, resolve_tmdb_api_key
 from app.core.version import __version__
@@ -121,7 +122,7 @@ class ManifestService:
         if profile_name:
             base_manifest["name"] = self._profiled_addon_name(profile_name)
         fetched_catalogs: list[dict[str, Any]] = []
-        complete = True
+        rows_built = True
         try:
             # Trakt/Simkl-only accounts have no Stremio auth key but their
             # external library still drives the dynamic catalogs.
@@ -143,7 +144,7 @@ class ManifestService:
                 )
         except Exception as e:
             logger.exception(f"[{redact_token(token)}] Dynamic catalog build failed: {e}")
-            complete = False
+            rows_built = False
         finally:
             await ctx.close()
 
@@ -155,18 +156,22 @@ class ManifestService:
         ]
 
         language = ctx.user_settings.language
-        complete = await self._translate_catalogs(all_catalogs, language) and complete
+        translated = await self._translate_catalogs(all_catalogs, language)
         sorted_catalogs = sort_catalogs(all_catalogs, ctx.user_settings)
 
         if sorted_catalogs:
             base_manifest["catalogs"] = sorted_catalogs
 
-        # A manifest missing its rows or their translated names is served this once
-        # and built again next time; cached, it would stand for a day.
-        if complete:
+        # A manifest missing its rows is served this once and built again next time;
+        # cached, it would hide them for a day. One with untranslated names is kept
+        # briefly instead.
+        if not rows_built:
+            logger.warning(f"[{redact_token(token)}] Manifest built without its rows; not caching it")
+        elif translated:
             await user_cache.set_manifest(token, base_manifest)
         else:
-            logger.warning(f"[{redact_token(token)}] Manifest built incomplete; not caching it")
+            logger.warning(f"[{redact_token(token)}] Manifest has untranslated row names; caching it briefly")
+            await user_cache.set_manifest(token, base_manifest, MANIFEST_UNTRANSLATED_TTL_SECONDS)
         return base_manifest
 
     @staticmethod

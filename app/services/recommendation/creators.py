@@ -1,4 +1,5 @@
 import asyncio
+import itertools
 from typing import Any
 
 from fastapi import HTTPException
@@ -125,14 +126,12 @@ class CreatorsService:
         # Execute all tasks in parallel
         results = await asyncio.gather(*tasks, return_exceptions=True)
 
-        # Collect results
-        for result in results:
-            if isinstance(result, Exception):
-                continue
-            for item in result:
-                item_id = item.get("id")
-                if item_id:
-                    all_candidates[item_id] = item
+        # Interleaved across creators: the row is the first unwatched titles of this
+        # list, and creator by creator it would be the top director's filmography.
+        pages = [result for result in results if not isinstance(result, Exception)]
+        for item in itertools.chain.from_iterable(itertools.zip_longest(*pages)):
+            if item and item.get("id"):
+                all_candidates.setdefault(item["id"], item)
 
         # Filter candidates
         excluded_ids = RecommendationFiltering.get_excluded_genre_ids(self.user_settings, content_type)
