@@ -15,6 +15,7 @@ screen open? Stremio requests every enabled row at once, so anything on that pat
 is multiplied by a dozen.
 """
 
+import re
 import sys
 import uuid
 
@@ -31,6 +32,15 @@ LOG_FORMAT = "{time:YYYY-MM-DD HH:mm:ss.SSS} | {level: <8} | {extra[request_id]}
 NO_REQUEST = "-"
 
 REQUEST_ID_HEADER = "X-Request-ID"
+
+# TMDB, Simkl and MDBList take the key in the query string, and both the text and the
+# traceback of an httpx error quote the whole URL. Call sites are meant not to log
+# those, but there are too many of them for that to be the only guard.
+_URL_SECRET = re.compile(r"\b(api_key|apikey|client_id|client_secret)=[^&\s'\"]+")
+
+
+def _write_scrubbed(message: str) -> None:
+    sys.stderr.write(_URL_SECRET.sub(r"\1=***", message))
 
 
 def configure_logging() -> None:
@@ -49,7 +59,7 @@ def configure_logging() -> None:
     logger.configure(extra={"request_id": NO_REQUEST})
     logger.remove()
     logger.add(
-        sys.stderr,
+        _write_scrubbed,
         level=settings.LOG_LEVEL,
         format=LOG_FORMAT,
         # Never on: it prints variable values from every frame in the traceback.
