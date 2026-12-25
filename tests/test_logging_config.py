@@ -158,8 +158,12 @@ def test_keys_in_a_logged_url_are_masked(capsys, monkeypatch):
     except httpx.HTTPStatusError as e:
         logger.exception(f"lookup failed: {e}")
     logger.warning(f"GET https://api.example.test/sync?apikey={SECRET} and ?client_id={SECRET}")
+    logger.error(f"Non-retryable request failure (GET /addons/loved/movies-shows/{SECRET}/catalog/movie/x.json)")
+    logger.warning(f"GET https://api.ratingposterdb.com/{SECRET}/imdb/poster-default/tt1.jpg")
 
     output = capsys.readouterr().err
     assert SECRET not in output
     assert "api_key=***&language=en-US" in output
     assert "apikey=*** and ?client_id=***" in output
+    assert "/movies-shows/***/catalog/movie/x.json" in output
+    assert "ratingposterdb.com/***/imdb/poster-default/tt1.jpg" in output
