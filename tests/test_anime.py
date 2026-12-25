@@ -1,10 +1,14 @@
 import asyncio
+from types import SimpleNamespace
 
+import httpx
 import pytest
+from loguru import logger
 
 from app.core.settings import get_default_settings
 from app.models.profile import TasteProfile
 from app.services.catalog_definitions import get_catalogs_from_config
+from app.services.recommendation import catalog_service as cs_module
 from app.services.recommendation.anime import AnimeService
 from app.services.recommendation.catalog_service import catalog_service
 
@@ -156,3 +160,28 @@ def test_catalog_is_off_by_default_and_served_once_enabled():
     assert [(r["type"], r["id"]) for r in rows] == [("movie", "watchly.anime"), ("series", "watchly.anime")]
 
     catalog_service._validate_inputs("tok", "movie", "watchly.anime")
+
+
+def test_a_failed_build_does_not_log_the_request_url(monkeypatch):
+    """httpx puts the full URL in the exception text, and TMDB's key is in the query."""
+    request = httpx.Request("GET", "https://api.themoviedb.org/3/discover/movie?api_key=SECRET-KEY")
+
+    async def no_cached_profile(token, content_type):
+        return None, set(), set()
+
+    async def failing_recommendations(**kwargs):
+        httpx.Response(500, request=request).raise_for_status()
+
+    monkeypatch.setattr(cs_module.user_cache, "get_profile_and_watched_sets", no_cached_profile)
+    monkeypatch.setattr(catalog_service, "_get_recommendations", failing_recommendations)
+    ctx = SimpleNamespace(token="tok", user_settings=get_default_settings(), library=None)
+    lines: list[str] = []
+    sink = logger.add(lambda m: lines.append(m.record["message"]), level="ERROR")
+    try:
+        data, _ = asyncio.run(catalog_service._build_catalog(ctx, "movie", "watchly.anime", {}))
+    finally:
+        logger.remove(sink)
+
+    assert data == {"metas": []}
+    assert lines and "HTTPStatusError" in lines[0]
+    assert "SECRET-KEY" not in "".join(lines)

@@ -247,7 +247,11 @@ class CatalogService:
             return data, headers
 
         except Exception as e:
-            logger.error(f"[{redact_token(ctx.token)}] Failed to generate catalog: {e}")
+            # The exception type only: an httpx error's text is the request URL, and
+            # TMDB and Simkl carry the user's key in the query string.
+            logger.error(
+                f"[{redact_token(ctx.token)}] Failed to generate {content_type}/{catalog_id}: {type(e).__name__}"
+            )
 
             # A stale copy, when one exists, is served before this is ever reached.
             return {"metas": []}, headers
