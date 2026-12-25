@@ -25,6 +25,10 @@ PROFILE_SCORING_VERSION: int = 5
 # cache keys
 LIBRARY_ITEMS_KEY: str = "watchly:library_items:{token}"
 NUVIO_REFRESH_LOCK_KEY: str = "watchly:nuvio_refresh:{token}"
+UPDATE_LOCK_KEY: str = "watchly:updatelock:{token}"
+# Longer than a refresh takes, and longer than the 300 s for which another worker
+# can still read the account's old last_updated from its process cache.
+UPDATE_LOCK_TTL_SECONDS: int = 900
 PROFILE_KEY: str = "watchly:profile:{token}:{content_type}"
 WATCHED_SETS_KEY: str = "watchly:watched_sets:{token}:{content_type}"
 CATALOG_KEY: str = "watchly:catalog:{token}:{type}:{id}"

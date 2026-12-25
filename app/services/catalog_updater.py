@@ -7,9 +7,11 @@ from fastapi import HTTPException
 from loguru import logger
 
 from app.core.config import settings
+from app.core.constants import UPDATE_LOCK_KEY, UPDATE_LOCK_TTL_SECONDS
 from app.core.security import redact_token
 from app.services.auth import auth_service
 from app.services.context import extract_settings
+from app.services.redis_service import redis_service
 from app.services.stremio.service import StremioBundle
 from app.services.token_store import token_store
 
@@ -179,13 +181,22 @@ class CatalogUpdater:
             await bundle.close()
 
     async def trigger_update(self, token: str, credentials: dict[str, Any]) -> None:
-        """Fire a background catalog update if needed. In-memory lock prevents duplicates."""
+        """Fire a background catalog update if needed, once across all workers.
+
+        A home screen sends its row requests to every worker at once, and each
+        would otherwise start its own full refresh and wipe the others' rows.
+        """
         if token in self._updating_tokens:
             logger.debug(f"[{redact_token(token)}] Update already in progress, skipping")
             return
 
         if not self._needs_update(credentials):
             logger.debug(f"[{redact_token(token)}] Catalog update not needed yet")
+            return
+
+        lock_key = UPDATE_LOCK_KEY.format(token=token)
+        if not await redis_service.set_nx(lock_key, "1", UPDATE_LOCK_TTL_SECONDS):
+            logger.debug(f"[{redact_token(token)}] Update running in another worker, skipping")
             return
 
         self._updating_tokens.add(token)
@@ -197,6 +208,7 @@ class CatalogUpdater:
 
     async def _update_task(self, token: str, credentials: dict[str, Any]) -> None:
         """Background task that performs the actual catalog update."""
+        success = False
         try:
             success = await self.refresh_catalogs_for_credentials(token, credentials, update_timestamp=True)
             if success:
@@ -206,6 +218,10 @@ class CatalogUpdater:
         except Exception as e:
             logger.exception(f"[{redact_token(token)}] Catalog update task failed: {e}")
         finally:
+            # A finished refresh keeps the lock until it expires: other workers still
+            # hold the old last_updated and would start the same refresh again.
+            if not success:
+                await redis_service.delete(UPDATE_LOCK_KEY.format(token=token))
             self._updating_tokens.discard(token)
             self._running.pop(token, None)
 

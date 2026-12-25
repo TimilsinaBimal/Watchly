@@ -3,7 +3,7 @@ import fnmatch
 
 import pytest
 
-from app.core.constants import DISCOVER_ONLY_EXTRA
+from app.core.constants import DISCOVER_ONLY_EXTRA, UPDATE_LOCK_KEY
 from app.core.settings import get_default_settings
 from app.models.library import LibraryCollection, StremioLibraryItem
 from app.services import catalog_updater as catalog_updater_module
@@ -12,6 +12,7 @@ from app.services.catalog_updater import catalog_updater
 from app.services.manifest import manifest_service
 from app.services.recommendation import catalog_service as cs_module
 from app.services.recommendation.catalog_service import catalog_service
+from app.services.redis_service import redis_service
 from app.services.token_store import token_store
 from app.services.user_cache import user_cache
 
@@ -192,3 +193,42 @@ def test_an_account_removed_during_the_refresh_does_not_fail_it(due_refresh, mon
         return await catalog_updater.refresh_catalogs_for_credentials(TOKEN, credentials)
 
     assert asyncio.run(run_the_scheduled_refresh())
+
+
+def test_a_refresh_another_worker_holds_is_not_started_again(due_refresh):
+    """Each worker has its own in-process set, so only Redis can tell them apart."""
+
+    async def run():
+        credentials = await token_store.get_user_data(TOKEN)
+        await redis_service.set_nx(UPDATE_LOCK_KEY.format(token=TOKEN), "1", 900)
+        await catalog_updater.trigger_update(TOKEN, credentials)
+        return list(catalog_updater._pending_tasks)
+
+    assert asyncio.run(run()) == []
+    assert cached_row("movie", "watchly.rec") == "old:watchly.rec"
+
+
+def refresh_then_lock_held() -> bool:
+    async def run():
+        credentials = await token_store.get_user_data(TOKEN)
+        await catalog_updater.trigger_update(TOKEN, credentials)
+        await asyncio.gather(*list(catalog_updater._pending_tasks))
+        return await redis_service.exists(UPDATE_LOCK_KEY.format(token=TOKEN))
+
+    return asyncio.run(run())
+
+
+def test_a_finished_refresh_keeps_the_lock(due_refresh):
+    """Other workers read the old last_updated for a while after a refresh finishes,
+    so releasing the lock at once would let each of them repeat it."""
+    assert refresh_then_lock_held() is True
+    assert cached_row("movie", "watchly.rec") == "new:watchly.rec"
+
+
+def test_a_failed_refresh_releases_the_lock(due_refresh, monkeypatch):
+    async def push_fails(self, auth_key, catalogs):
+        return False
+
+    monkeypatch.setattr(OfflineAddons, "update_catalogs", push_fails)
+
+    assert refresh_then_lock_held() is False
