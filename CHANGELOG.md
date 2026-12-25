@@ -8,6 +8,23 @@
 - A "Countries" filter under Discovery: pick one or more origin countries and Top Picks, the genre and keyword rows and the creators row only recommend titles from them. The filter runs in the TMDB query, so rows are filled from that country's catalogue instead of being cut down afterwards. "Because you watched" and the loved/liked rows are not filtered, and the anime row stays Japanese (#41).
 - A "Taste memory" setting under Discovery: Recent (the default, unchanged behaviour), Balanced or Long. It sets how fast a watched title fades from the taste profile, so a short binge of one genre no longer has to take over every row, and years of history can keep counting. Changing it rebuilds the profile (#215).
 
+### Changed
+
+- The "Because you watched/loved", "Based on what you loved/liked" and creators rows now hold 20 titles like the other rows. They used to return every candidate they found, 60 or more, at two TMDB requests per title.
+- The creators row mixes titles from all your recurring directors and actors instead of listing them creator by creator.
+- Self-hosting: `REDIS_CONNECTIONS_THRESHOLD`, `RECOMMENDATION_SOURCE_ITEMS_LIMIT` and `LIBRARY_ITEMS_LIMIT` are removed; nothing read them. The unused `GET /api/meta/images` endpoint is removed. The uvicorn access log is off, because every request path starts with the account token.
+
+### Fixed
+
+- Account tokens and API keys no longer reach the logs: the access log, error-handler lines, Redis error lines and any URL in a log line or traceback are redacted or masked.
+- With several workers, the daily refresh runs once per account instead of once per worker.
+- Excluded genres are now enforced on every Top Picks candidate, not only the ones that came from genre discovery.
+- A row titled for two genres or two keywords is now fetched for both; it was fetched for one.
+- A TMDB rate limit is no longer remembered as "title not found", which dropped titles from the taste profile and from Nuvio and Scrob histories.
+- A row is no longer cached short for a day when TMDB failed for most of its titles, and a manifest is no longer cached for a day without its rows.
+- An account whose addon is missing from the Stremio collection is refreshed once a day instead of on every request.
+- A burst of requests past the Redis connection limit now waits for a connection instead of answering "Invalid or expired token".
+
 ## 1.19.0 - 2026-12-20
 
 ### Added
