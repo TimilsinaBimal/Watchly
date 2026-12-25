@@ -7,6 +7,7 @@ from cachetools import TTLCache
 from loguru import logger
 
 from app.core.base_client import BaseClient
+from app.core.security import error_text
 from app.models.history import WatchHistory, WatchHistoryItem
 
 
@@ -220,7 +221,7 @@ class SimklService:
         final_results = []
         for result in results:
             if isinstance(result, Exception):
-                logger.error(f"Error fetching details from Simkl: {type(result).__name__}")
+                logger.error(f"Error fetching details from Simkl: {error_text(result)}")
                 continue
             if not result:
                 continue

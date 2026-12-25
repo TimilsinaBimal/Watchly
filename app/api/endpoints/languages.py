@@ -1,6 +1,7 @@
 from fastapi import APIRouter, HTTPException, Query
 from loguru import logger
 
+from app.core.security import error_text
 from app.services.language_service import fetch_languages_list
 from app.services.tmdb.service import get_tmdb_service
 
@@ -13,7 +14,7 @@ async def get_languages():
         languages = await fetch_languages_list()
         return languages
     except Exception as e:
-        logger.error(f"Failed to fetch languages: {type(e).__name__}")
+        logger.error(f"Failed to fetch languages: {error_text(e)}")
         raise HTTPException(status_code=502, detail="Could not reach TMDB. Please try again.")
 
 
@@ -29,5 +30,5 @@ async def get_meta_images(
         images = await tmdb_service.get_images_for_title(media_type, tmdb_id, language=language)
         return images
     except Exception as e:
-        logger.error(f"Failed to fetch images for {media_type}/{tmdb_id}: {type(e).__name__}")
+        logger.error(f"Failed to fetch images for {media_type}/{tmdb_id}: {error_text(e)}")
         raise HTTPException(status_code=502, detail="Could not reach TMDB. Please try again.")

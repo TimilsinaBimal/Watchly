@@ -179,7 +179,7 @@ class CatalogUpdater:
                 if isinstance(error_auth_key, str) and error_auth_key:
                     description = (
                         "Movie and series recommendations based on your Stremio library.\n\n"
-                        f"⚠️ Status: Error\nFailed to update catalogs: {e}"
+                        f"⚠️ Status: Error\nFailed to update catalogs: {type(e).__name__}"
                     )
                     await bundle.addons.update_description(error_auth_key, description)
             except Exception as update_err:

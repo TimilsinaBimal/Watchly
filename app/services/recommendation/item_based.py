@@ -3,6 +3,7 @@ from typing import Any
 
 from loguru import logger
 
+from app.core.security import error_text
 from app.services.recommendation.digital_release import drop_unreleased_movies
 from app.services.recommendation.filtering import (
     RecommendationFiltering,
@@ -127,7 +128,7 @@ class ItemBasedService:
             )
             for res in results:
                 if isinstance(res, Exception):
-                    logger.warning(f"Error fetching {source_name} for {tmdb_id}: {type(res).__name__}")
+                    logger.warning(f"Error fetching {source_name} for {tmdb_id}: {error_text(res)}")
                     continue
                 for item in res.get("results", []):
                     item_id = item.get("id")

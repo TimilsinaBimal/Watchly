@@ -4,13 +4,12 @@ import re
 import time
 from typing import Any
 
-import httpx
 from fastapi import HTTPException
 from loguru import logger
 
 from app.core.config import settings
 from app.core.constants import DEFAULT_CATALOG_LIMIT
-from app.core.security import redact_token
+from app.core.security import error_text, redact_token
 from app.core.settings import UserSettings, resolve_tmdb_api_key
 from app.models.library import LibraryCollection
 from app.models.profile import TasteProfile
@@ -249,10 +248,7 @@ class CatalogService:
             return data, headers
 
         except Exception as e:
-            # An httpx error's text is the request URL, and TMDB and Simkl carry the
-            # user's key in the query string, so those log their type only.
-            reason = type(e).__name__ if isinstance(e, httpx.HTTPError) else f"{type(e).__name__}: {e}"
-            logger.error(f"[{redact_token(ctx.token)}] Failed to generate {content_type}/{catalog_id}: {reason}")
+            logger.error(f"[{redact_token(ctx.token)}] Failed to generate {content_type}/{catalog_id}: {error_text(e)}")
 
             # A stale copy, when one exists, is served before this is ever reached.
             return {"metas": []}, headers

@@ -1,6 +1,8 @@
 import copy
 import re
 
+import httpx
+
 # Tokens are either legacy Stremio user ids (~24 char alphanumeric) or minted
 # base64url strings (token_urlsafe, includes '-' and '_'). Accept up to 64 chars of
 # that alphabet as a sanity check; anything else is malformed.
@@ -92,3 +94,14 @@ def redact_token(token: str | None) -> str:
     if len(token) <= 6:
         return token
     return f"{token[:6]}***"
+
+
+def error_text(exc: BaseException) -> str:
+    """What a log line may say about a caught exception.
+
+    An httpx error's text is the request URL, and TMDB and Simkl carry the user's
+    key in the query string, so those give their type only.
+    """
+    if isinstance(exc, httpx.HTTPError):
+        return type(exc).__name__
+    return f"{type(exc).__name__}: {exc}"

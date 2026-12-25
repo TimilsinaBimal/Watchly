@@ -4,6 +4,7 @@ from typing import Any
 
 from loguru import logger
 
+from app.core.security import error_text
 from app.core.settings import UserSettings
 from app.models.library import LibraryCollection
 from app.models.profile import TasteProfile
@@ -238,7 +239,7 @@ class CandidateFetcher:
         for res in results:
             if isinstance(res, Exception):
                 failed_count += 1
-                logger.warning(f"Discover query failed: {type(res).__name__}")
+                logger.warning(f"Discover query failed: {error_text(res)}")
                 continue
             candidates.extend(res.get("results", []))
 
