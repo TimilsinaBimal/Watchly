@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 
 import pytest
 
+from app.core.constants import UPDATE_LOCK_KEY
 from app.core.settings import UserSettings
 from app.services.recommendation import catalog_service as cs_module
 from app.services.recommendation.catalog_service import catalog_service
@@ -28,6 +29,9 @@ class FakeRedis:
     async def delete(self, key: str):
         self.data.pop(key, None)
 
+    async def exists(self, key: str):
+        return key in self.data
+
 
 @pytest.fixture
 def harness(monkeypatch):
@@ -35,6 +39,7 @@ def harness(monkeypatch):
     fake_redis = FakeRedis()
     monkeypatch.setattr(cs_module.redis_service, "set_nx", fake_redis.set_nx)
     monkeypatch.setattr(cs_module.redis_service, "delete", fake_redis.delete)
+    monkeypatch.setattr(cs_module.redis_service, "exists", fake_redis.exists)
 
     state = {"cached": None, "age": 0, "builds": 0, "refresh_due": False}
 
@@ -198,3 +203,20 @@ def test_stale_row_is_rebuilt_after_a_refresh_that_leaves_it(harness, monkeypatc
     """Not every refresh replaces the library: Trakt and Simkl users, a failed fetch, or
     an install missing from the Stremio collection leave the row stale."""
     assert refresh_due_while_stale(harness, monkeypatch, refresh_rebuilds_the_row=False) == 1
+
+
+def test_stale_row_is_left_to_a_refresh_another_worker_holds(harness):
+    """That refresh can't be awaited from here, and a rebuild alongside it would use the
+    library it is replacing."""
+    harness["cached"] = STALE
+    harness["age"] = 10**6
+    harness["refresh_due"] = True
+    harness["redis"].data[UPDATE_LOCK_KEY.format(token=TOKEN)] = "1"
+
+    async def scenario():
+        data, _ = await catalog_service.get_catalog(TOKEN, "movie", "watchly.rec")
+        await asyncio.gather(*list(catalog_service._refresh_tasks))
+        return data
+
+    assert asyncio.run(scenario())["metas"][0]["id"] == "tt-stale"
+    assert harness["builds"] == 0

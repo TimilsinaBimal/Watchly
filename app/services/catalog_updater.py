@@ -39,11 +39,19 @@ class CatalogUpdater:
         if exc is not None:
             logger.error(f"Background catalog update task crashed: {exc!r}")
 
-    async def wait_for(self, token: str) -> None:
-        """Wait for a refresh running for this token, if there is one."""
+    async def wait_for(self, token: str) -> bool:
+        """Wait for a refresh running here. False when another worker holds the refresh.
+
+        That one can't be awaited from this process, and it rebuilds the rows itself,
+        so the caller leaves its row alone rather than build from the library and
+        profiles being replaced. The lock outlives a finished refresh, so a row that
+        refresh left stale is picked up by a request after the lock expires.
+        """
         task = self._running.get(token)
         if task is not None:
             await asyncio.wait([task])
+            return True
+        return not await redis_service.exists(UPDATE_LOCK_KEY.format(token=token))
 
     def _needs_update(self, credentials: dict[str, Any]) -> bool:
         """Check if catalog update is needed based on last_updated timestamp."""
@@ -218,12 +226,12 @@ class CatalogUpdater:
         except Exception as e:
             logger.exception(f"[{redact_token(token)}] Catalog update task failed: {e}")
         finally:
+            self._updating_tokens.discard(token)
+            self._running.pop(token, None)
             # A finished refresh keeps the lock until it expires: other workers still
             # hold the old last_updated and would start the same refresh again.
             if not success:
                 await redis_service.delete(UPDATE_LOCK_KEY.format(token=token))
-            self._updating_tokens.discard(token)
-            self._running.pop(token, None)
 
 
 catalog_updater = CatalogUpdater()

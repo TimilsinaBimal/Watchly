@@ -161,7 +161,8 @@ class CatalogService:
             # profiles and drop this row. Rebuilding alongside it would use the old ones
             # and could land afterwards as fresh, so wait, then rebuild only if the row
             # is still stale.
-            await catalog_updater.wait_for(token)
+            if not await catalog_updater.wait_for(token):
+                return
             cached = await user_cache.get_catalog(token, content_type, catalog_id)
             if cached and int(time.time()) - cached[1] < settings.CATALOG_REFRESH_INTERVAL_SECONDS:
                 return
