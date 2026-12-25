@@ -157,3 +157,27 @@ def test_theme_rows_take_no_country_axis_outside_the_restriction(monkeypatch):
 def test_only_country_codes_are_accepted(countries):
     with pytest.raises(ValidationError):
         TokenRequest(origin_countries=countries)
+
+
+def test_creators_row_draws_on_every_creator():
+    """The row is the first twenty unwatched candidates. Collected creator by creator,
+    that was two pages of the top director and nobody else."""
+
+    class Filmographies(FakeTMDB):
+        async def get_discover(self, media_type: str, page: int = 1, **params):
+            first = int(params["with_crew"]) * 1000 + (page - 1) * 20
+            return {
+                "results": [
+                    {"id": n, "genre_ids": [DRAMA], "vote_average": 8.0, "vote_count": 900}
+                    for n in range(first, first + 20)
+                ]
+            }
+
+    profile = TasteProfile(director_scores={7: 1.0, 8: 0.9}, director_frequency={7: 2, 8: 2})
+    service = CreatorsService(Filmographies(allowed=""), get_default_settings())
+
+    row = asyncio.run(service.get_recommendations_from_creators(profile, "movie", set(), set(), limit=20))
+
+    by_director = {int(meta["id"][2:]) // 1000 for meta in row}
+    assert len(row) == 20
+    assert by_director == {7, 8}
