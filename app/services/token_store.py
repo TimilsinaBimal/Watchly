@@ -262,7 +262,7 @@ class TokenStore:
     # observe the local cache invalidation (e.g. multi-worker deployments).
     @alru_cache(maxsize=2000, ttl=300)
     async def _get_user_data_cached(self, token: str) -> dict[str, Any] | None:
-        logger.debug(f"[REDIS] Cache miss. Fetching data from redis for {token}")
+        logger.debug(f"[{redact_token(token)}] Credential cache miss, reading Redis")
         key = self._format_key(token)
         data_raw = await redis_service.get(key)
 
