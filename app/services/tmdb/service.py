@@ -26,48 +26,46 @@ class TMDBService:
         """Close the underlying HTTP client."""
         await self.client.close()
 
-    @alru_cache(maxsize=1000)
     async def find_by_imdb_id(self, imdb_id: str) -> tuple[int | None, str | None]:
-        """Find TMDB ID and type by IMDB ID."""
+        """TMDB id and type for an IMDb id, or (None, None) when unknown or the lookup fails."""
         try:
-            params = {"external_source": "imdb_id"}
-            data = await self.client.get(f"/find/{imdb_id}", params=params)
-
-            if not data or not isinstance(data, dict):
-                return None, None
-
-            # Check movie results
-            movie_results = data.get("movie_results", [])
-            if movie_results:
-                tmdb_id = movie_results[0].get("id")
-                if tmdb_id:
-                    return tmdb_id, "movie"
-
-            # Check TV results
-            tv_results = data.get("tv_results", [])
-            if tv_results:
-                tmdb_id = tv_results[0].get("id")
-                if tmdb_id:
-                    return tmdb_id, "tv"
-
+            return await self._find_by_imdb_id(imdb_id)
+        except httpx.HTTPError as e:
+            logger.warning(f"TMDB find/{imdb_id} failed: {type(e).__name__}")
             return None, None
+
+    # Cached apart from the fallback above: a lookup that failed raises, and alru
+    # keeps no exceptions, so a rate limit is not remembered as "no such title".
+    @alru_cache(maxsize=1000)
+    async def _find_by_imdb_id(self, imdb_id: str) -> tuple[int | None, str | None]:
+        try:
+            data = await self.client.get(f"/find/{imdb_id}", params={"external_source": "imdb_id"})
         except httpx.HTTPStatusError as e:
-            # Log 404 as warning (item just not in TMDB), 5xx as error.
-            level = "warning" if e.response.status_code == 404 else "error"
-            getattr(logger, level)(f"TMDB find_by_imdb_id({imdb_id}) HTTP {e.response.status_code}")
+            if e.response.status_code != 404:
+                raise
             return None, None
-        except Exception as e:
-            logger.exception(f"Unexpected error finding TMDB ID for IMDB {imdb_id}: {e}")
-            return None, None
+        for results_key, media_type in (("movie_results", "movie"), ("tv_results", "tv")):
+            results = data.get(results_key) or []
+            if results and results[0].get("id"):
+                return results[0]["id"], media_type
+        return None, None
 
-    @alru_cache(maxsize=2000, ttl=86400)
     async def get_imdb_id(self, media_type: str, tmdb_id: int) -> str | None:
         """IMDb id for a TMDB id, or None when TMDB has no mapping or the lookup fails."""
+        try:
+            return await self._get_imdb_id(media_type, tmdb_id)
+        except httpx.HTTPError as e:
+            logger.warning(f"TMDB external_ids {media_type}/{tmdb_id} failed: {type(e).__name__}")
+            return None
+
+    @alru_cache(maxsize=2000, ttl=86400)
+    async def _get_imdb_id(self, media_type: str, tmdb_id: int) -> str | None:
         path = "tv" if media_type == "series" else "movie"
         try:
             data = await self.client.get(f"/{path}/{tmdb_id}/external_ids")
-        except Exception as e:
-            logger.debug(f"TMDB external_ids {path}/{tmdb_id} failed: {type(e).__name__}")
+        except httpx.HTTPStatusError as e:
+            if e.response.status_code != 404:
+                raise
             return None
         imdb_id = data.get("imdb_id")
         return imdb_id if isinstance(imdb_id, str) and imdb_id.startswith("tt") else None
