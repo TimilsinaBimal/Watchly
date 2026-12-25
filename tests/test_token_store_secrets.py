@@ -62,3 +62,12 @@ def test_already_encrypted_values_are_not_encrypted_twice(monkeypatch):
     asyncio.run(store.store_user_data("tok1", {"settings": {"tmdb_api_key": encrypted}}))
 
     assert json.loads(writes[0])["settings"]["tmdb_api_key"] == encrypted
+
+
+def test_the_key_is_derived_once_per_process(monkeypatch):
+    monkeypatch.setattr("app.services.token_store.settings.TOKEN_SALT", "unit-test-salt")
+
+    store = TokenStore()
+
+    assert store._get_cipher() is store._get_cipher()
+    assert store.decrypt_token(store.encrypt_token("secret")) == "secret"

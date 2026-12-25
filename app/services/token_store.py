@@ -2,6 +2,7 @@ import base64
 import copy
 import json
 import secrets
+from functools import lru_cache
 from typing import Any
 
 import redis.asyncio as redis
@@ -19,6 +20,19 @@ from app.services.user_cache import user_cache
 
 # Every Fernet token starts with this (version byte 0x80, base64).
 FERNET_PREFIX = "gAAAAA"
+
+
+@lru_cache(maxsize=1)
+def _cipher_for(token_salt: str) -> Fernet:
+    """Derived once per process: the KDF is tens of milliseconds of blocking CPU,
+    and it used to run for every encrypted field of every record read."""
+    kdf = PBKDF2HMAC(
+        algorithm=hashes.SHA256(),
+        length=32,
+        salt=b"x7FDf9kypzQ1LmR32b8hWv49sKq2Pd8T",
+        iterations=200_000,
+    )
+    return Fernet(base64.urlsafe_b64encode(kdf.derive(token_salt.encode("utf-8"))))
 
 
 class TokenStore:
@@ -42,16 +56,7 @@ class TokenStore:
             raise RuntimeError("TOKEN_SALT must be set to a non-default value before storing credentials.")
 
     def _get_cipher(self) -> Fernet:
-        salt = b"x7FDf9kypzQ1LmR32b8hWv49sKq2Pd8T"
-        kdf = PBKDF2HMAC(
-            algorithm=hashes.SHA256(),
-            length=32,
-            salt=salt,
-            iterations=200_000,
-        )
-
-        key = base64.urlsafe_b64encode(kdf.derive(settings.TOKEN_SALT.encode("utf-8")))
-        return Fernet(key)
+        return _cipher_for(settings.TOKEN_SALT)
 
     def encrypt_token(self, token: str) -> str:
         cipher = self._get_cipher()
