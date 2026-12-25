@@ -58,19 +58,10 @@ class CandidateFetcher:
         top_items = sample_items(library_items, content_type, self.scoring_service, max_items=15)
 
         candidates = []
-        tasks = []
-
-        for item in top_items:
-            item = item.item
-            item_id = item.id
-            if not item_id:
-                continue
-
-            tmdb_id = await resolve_tmdb_id(item_id, self.tmdb_service)
-            if not tmdb_id:
-                continue
-
-            tasks.append(self.tmdb_service.get_recommendations(tmdb_id, mtype, page=1))
+        tmdb_ids = await asyncio.gather(
+            *(resolve_tmdb_id(item.item.id, self.tmdb_service) for item in top_items if item.item.id)
+        )
+        tasks = [self.tmdb_service.get_recommendations(tmdb_id, mtype, page=1) for tmdb_id in tmdb_ids if tmdb_id]
 
         logger.info(f"Fetching recommendations from {len(tasks)} top library items")
         results = await asyncio.gather(*tasks, return_exceptions=True)
