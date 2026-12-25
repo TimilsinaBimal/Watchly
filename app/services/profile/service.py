@@ -160,10 +160,7 @@ class ProfileService:
                 logger.debug(f"[{redact_token(token)}] Scored item was re-rated, falling back to full rebuild")
                 return "full", set()
 
-        # New means new to the library. A title the last build saw but couldn't score
-        # (unsampled, or unknown to TMDB) is not in processed_items, and diffing
-        # against that made every build of an unchanged library an incremental one.
-        new_ids = current_buckets.keys() - stored_buckets.keys()
+        new_ids = current_buckets.keys() - existing_profile.processed_items
         return ("incremental", set(new_ids)) if new_ids else ("reuse", set())
 
     @staticmethod
