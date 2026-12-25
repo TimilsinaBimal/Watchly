@@ -1,6 +1,7 @@
 from typing import Any
 
 import httpx
+from loguru import logger
 
 from app.models.profile import ScoredItem
 from app.services.cinemeta_service import CinemetaService, cinemeta_service
@@ -138,16 +139,15 @@ class ItemVectorizer:
             return await self._transform_vector(vector, metadata, item.item.type)
 
         except httpx.HTTPStatusError as e:
-            from loguru import logger
-
             if e.response.status_code == 404:
                 logger.debug(f"TMDB not found ({e.response.status_code}) for item {item.item.id}, skipping")
             else:
                 logger.warning(f"TMDB error {e.response.status_code} for item {item.item.id}")
             return None
+        except httpx.RequestError as e:
+            logger.warning(f"TMDB unreachable for item {item.item.id}: {type(e).__name__}")
+            return None
         except Exception as e:
-            from loguru import logger
-
             logger.exception(f"Failed to extract features from item {item.item.id}: {e}")
             return None
 

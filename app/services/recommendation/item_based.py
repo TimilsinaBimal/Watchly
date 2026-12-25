@@ -89,11 +89,8 @@ class ItemBasedService:
         )
 
     async def _fetch_candidates_from_simkl(self, imdb_id: str, mtype: str):
-        # check if user_settings has simkl api key or not
-        logger.info("Fetching recommendations from Simkl")
         simkl_api_key = self.user_settings.simkl_api_key
         if not simkl_api_key:
-            logger.warning("Simkl API key not found. Using TMDB for recommendations")
             return []
         return await simkl_service.get_recommendations(imdb_id, mtype, simkl_api_key)
 
