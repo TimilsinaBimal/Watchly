@@ -4,6 +4,7 @@ import re
 import time
 from typing import Any
 
+import httpx
 from fastapi import HTTPException
 from loguru import logger
 
@@ -247,11 +248,10 @@ class CatalogService:
             return data, headers
 
         except Exception as e:
-            # The exception type only: an httpx error's text is the request URL, and
-            # TMDB and Simkl carry the user's key in the query string.
-            logger.error(
-                f"[{redact_token(ctx.token)}] Failed to generate {content_type}/{catalog_id}: {type(e).__name__}"
-            )
+            # An httpx error's text is the request URL, and TMDB and Simkl carry the
+            # user's key in the query string, so those log their type only.
+            reason = type(e).__name__ if isinstance(e, httpx.HTTPError) else f"{type(e).__name__}: {e}"
+            logger.error(f"[{redact_token(ctx.token)}] Failed to generate {content_type}/{catalog_id}: {reason}")
 
             # A stale copy, when one exists, is served before this is ever reached.
             return {"metas": []}, headers

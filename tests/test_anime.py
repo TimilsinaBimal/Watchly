@@ -162,15 +162,12 @@ def test_catalog_is_off_by_default_and_served_once_enabled():
     catalog_service._validate_inputs("tok", "movie", "watchly.anime")
 
 
-def test_a_failed_build_does_not_log_the_request_url(monkeypatch):
-    """httpx puts the full URL in the exception text, and TMDB's key is in the query."""
-    request = httpx.Request("GET", "https://api.themoviedb.org/3/discover/movie?api_key=SECRET-KEY")
-
+def failed_build_log(monkeypatch, failure) -> str:
     async def no_cached_profile(token, content_type):
         return None, set(), set()
 
     async def failing_recommendations(**kwargs):
-        httpx.Response(500, request=request).raise_for_status()
+        failure()
 
     monkeypatch.setattr(cs_module.user_cache, "get_profile_and_watched_sets", no_cached_profile)
     monkeypatch.setattr(catalog_service, "_get_recommendations", failing_recommendations)
@@ -183,5 +180,21 @@ def test_a_failed_build_does_not_log_the_request_url(monkeypatch):
         logger.remove(sink)
 
     assert data == {"metas": []}
-    assert lines and "HTTPStatusError" in lines[0]
-    assert "SECRET-KEY" not in "".join(lines)
+    return "".join(lines)
+
+
+def test_a_failed_build_does_not_log_the_request_url(monkeypatch):
+    """httpx puts the full URL in the exception text, and TMDB's key is in the query."""
+    request = httpx.Request("GET", "https://api.themoviedb.org/3/discover/movie?api_key=SECRET-KEY")
+
+    log = failed_build_log(monkeypatch, httpx.Response(500, request=request).raise_for_status)
+
+    assert "HTTPStatusError" in log
+    assert "SECRET-KEY" not in log
+
+
+def test_a_failed_build_still_logs_what_a_bug_said(monkeypatch):
+    def scoring_bug():
+        raise TypeError("unsupported operand for score")
+
+    assert "TypeError: unsupported operand for score" in failed_build_log(monkeypatch, scoring_bug)
