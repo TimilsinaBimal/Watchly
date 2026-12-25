@@ -43,8 +43,10 @@ def normalize_simkl_to_tmdb(item: dict[str, Any], mtype: str) -> dict[str, Any]:
 
     normalized = {
         "id": ids.get("tmdb"),
-        "vote_average": simkl_ratings.get("rating", 0),
-        "vote_count": simkl_ratings.get("votes", 1000),  # Default to 1000 if not available
+        # Simkl sends null for a title nobody has rated, and scoring does arithmetic
+        # on both.
+        "vote_average": simkl_ratings.get("rating") or 0,
+        "vote_count": simkl_ratings.get("votes") or 1000,
         "genre_ids": [],  # Simkl uses different genre format, leave empty for TMDB enrichment
         "popularity": get_popularity(item.get("rank", 50000)),  # Estimate from rank if available
         "_simkl_id": ids.get("simkl"),
