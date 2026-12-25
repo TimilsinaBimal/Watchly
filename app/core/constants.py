@@ -41,6 +41,10 @@ MANIFEST_KEY: str = "watchly:manifest:{version}:{token}"
 # The manifest is rebuilt on save and by the catalog updater, so this is only a
 # backstop against an invalidation being missed.
 MANIFEST_CACHE_TTL_SECONDS: int = 86400
+# For a manifest whose row names could not all be translated. Not caching it at all
+# would rebuild on every request while the translator is down, and each rebuild
+# picks new rows and drops their cached catalogs.
+MANIFEST_UNTRANSLATED_TTL_SECONDS: int = 600
 
 # Bounded TTL for per-user caches (library items, profile, watched sets,
 # library hash, last-build timestamp). Refreshed on every read so an active
