@@ -100,12 +100,14 @@ class CatalogUpdater:
         try:
             auth_key = await auth_service.resolve_auth_key_with_bundle(bundle, credentials, token)
 
-            # Check if addon is still installed
+            # An addon missing from this Stremio account's collection is still being
+            # asked for rows (another account, another client), so only the push is
+            # skipped. Returning here left last_updated unstamped, and the refresh
+            # fired again on every request without ever refetching the library.
+            push_to_stremio = False
             if auth_key:
                 try:
-                    if not await bundle.addons.is_addon_installed(auth_key):
-                        logger.info(f"[{redact_token(token)}] Addon not installed, skipping update")
-                        return True
+                    push_to_stremio = await bundle.addons.is_addon_installed(auth_key)
                 except Exception as e:
                     logger.exception(f"[{redact_token(token)}] Failed to check addon install status: {e}")
                     return False
@@ -128,13 +130,14 @@ class CatalogUpdater:
             manifest = await manifest_service.get_manifest_for_token(token, force_rebuild=True)
             catalogs = manifest.get("catalogs", [])
 
-            if auth_key:
+            if push_to_stremio:
                 success = await bundle.addons.update_catalogs(auth_key, catalogs)
             else:
-                # No Stremio session to push to (Trakt/Simkl-only account).
-                # Rebuilding the manifest above refreshed the caches; Stremio
-                # picks up the new rows on its next periodic manifest pull.
-                logger.info(f"[{redact_token(token)}] No Stremio auth; manifest refreshed for pull only")
+                # No Stremio session to push to (Trakt/Simkl-only account), or the
+                # addon isn't in its collection. Rebuilding the manifest above
+                # refreshed the caches; a client picks up the new rows on its next
+                # periodic manifest pull.
+                logger.info(f"[{redact_token(token)}] Nothing to push to; manifest refreshed for pull only")
                 success = True
 
             if success and update_timestamp:

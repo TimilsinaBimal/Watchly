@@ -232,3 +232,30 @@ def test_a_failed_refresh_releases_the_lock(due_refresh, monkeypatch):
     monkeypatch.setattr(OfflineAddons, "update_catalogs", push_fails)
 
     assert refresh_then_lock_held() is False
+
+
+def test_an_addon_missing_from_the_collection_is_still_refreshed_and_stamped(due_refresh, monkeypatch):
+    """Rows are still being requested for it. Returning early left last_updated unset,
+    so the refresh fired on every request and the library never saw a new watch."""
+    pushes = []
+
+    async def not_installed(self, auth_key):
+        return False
+
+    async def push(self, auth_key, catalogs):
+        pushes.append(catalogs)
+        return True
+
+    monkeypatch.setattr(OfflineAddons, "is_addon_installed", not_installed)
+    monkeypatch.setattr(OfflineAddons, "update_catalogs", push)
+
+    async def run():
+        credentials = await token_store.get_user_data(TOKEN)
+        await catalog_updater.trigger_update(TOKEN, credentials)
+        await asyncio.gather(*list(catalog_updater._pending_tasks))
+        token_store._get_user_data_cached.cache_clear()
+        return await token_store.get_user_data(TOKEN)
+
+    assert asyncio.run(run())["last_updated"]
+    assert cached_row("movie", "watchly.rec") == "new:watchly.rec"
+    assert pushes == []
