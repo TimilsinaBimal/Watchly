@@ -10,6 +10,7 @@ from app.core.security import STORED_SECRET_SENTINEL
 from app.core.settings import LLMConfig
 from app.services.auth import AuthService
 from app.services.token_store import token_store
+from app.services.user_cache import user_cache
 
 
 class FakeRedis:
@@ -703,3 +704,30 @@ def test_a_lost_identity_write_fails_the_save(monkeypatch):
         asyncio.run(AuthService().create_user_token(payload))
 
     assert raised.value.status_code == 503
+
+
+def test_changing_taste_memory_drops_the_cached_profiles(monkeypatch):
+    """An unchanged library reuses the cached profile, so only the save can retire it."""
+    fake = setup_fakes(monkeypatch)
+    dropped: list[str] = []
+
+    async def record_profile(token, content_type):
+        dropped.append(content_type)
+
+    async def record_catalogs(token):
+        dropped.append("catalogs")
+
+    monkeypatch.setattr(user_cache, "invalidate_profile", record_profile)
+    monkeypatch.setattr(user_cache, "invalidate_all_catalogs", record_catalogs)
+
+    service = AuthService()
+    payload = TokenRequest(trakt_access_token="t-abc", watch_history_source="trakt")
+    response, _, _ = asyncio.run(service.create_user_token(payload))
+    asyncio.run(service.create_user_token(payload))
+    assert dropped == []
+
+    asyncio.run(service.create_user_token(payload.model_copy(update={"taste_memory": "long"})))
+
+    assert dropped == ["movie", "series", "catalogs"]
+    stored = json.loads(fake.data[f"watchly:token:{response.token}"])
+    assert stored["settings"]["taste_memory"] == "long"

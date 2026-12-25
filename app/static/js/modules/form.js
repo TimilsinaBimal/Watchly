@@ -89,6 +89,7 @@ function getRequestPayload() {
         // turns into a hard cap when the year rolls over.
         year_max: yearMaxOrNull(),
         popularity: document.getElementById('popularitySelect')?.value || 'balanced',
+        taste_memory: document.getElementById('tasteMemorySelect')?.value || 'recent',
         sorting_order: document.getElementById('sortingOrderSelect')?.value || 'default',
         digital_release_only: document.getElementById('digitalReleaseOnly')?.checked || false,
         poster_rating_provider: document.getElementById('posterRatingProvider')?.value || '',
@@ -138,6 +139,7 @@ function buildTokenPayload(formData) {
         year_min: formData.year_min,
         year_max: formData.year_max,
         popularity: formData.popularity,
+        taste_memory: formData.taste_memory,
         sorting_order: formData.sorting_order,
         digital_release_only: formData.digital_release_only === true,
         poster_rating: posterRating || null,

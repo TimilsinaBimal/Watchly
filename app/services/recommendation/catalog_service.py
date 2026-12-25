@@ -295,7 +295,9 @@ class CatalogService:
         tmdb_service = get_tmdb_service(language=language, api_key=tmdb_key)
         return {
             "tmdb": tmdb_service,
-            "profile": ProfileService(language=language, tmdb_api_key=tmdb_key),
+            "profile": ProfileService(
+                language=language, tmdb_api_key=tmdb_key, taste_memory=user_settings.taste_memory
+            ),
             "item": ItemBasedService(tmdb_service, user_settings),
             "theme": ThemeBasedService(tmdb_service, user_settings),
             "top_picks": TopPicksService(tmdb_service, user_settings),

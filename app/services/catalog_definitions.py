@@ -7,7 +7,7 @@ import httpx
 from loguru import logger
 
 from app.core.constants import DISCOVER_ONLY_EXTRA
-from app.core.settings import CatalogConfig, LLMConfig, UserSettings, resolve_llm_config
+from app.core.settings import CatalogConfig, LLMConfig, TasteMemory, UserSettings, resolve_llm_config
 from app.models.library import LibraryCollection, StremioLibraryItem
 from app.services.profile.service import ProfileService
 from app.services.recommendation.utils import resolve_tmdb_id
@@ -96,11 +96,11 @@ def sort_catalogs(catalogs: list[dict[str, Any]], user_settings: UserSettings) -
 class DynamicCatalogService:
     """Generates catalog definitions from user history and settings."""
 
-    def __init__(self, language: str = "en-US", tmdb_api_key: str | None = None):
+    def __init__(self, language: str = "en-US", tmdb_api_key: str | None = None, taste_memory: TasteMemory = "recent"):
         self.language = language
         self.tmdb_api_key = tmdb_api_key
         self.tmdb_service = get_tmdb_service(language=language, api_key=tmdb_api_key)
-        self.profile_service = ProfileService(language=language, tmdb_api_key=tmdb_api_key)
+        self.profile_service = ProfileService(language=language, tmdb_api_key=tmdb_api_key, taste_memory=taste_memory)
         self.row_generator = RowGeneratorService(tmdb_service=self.tmdb_service)
 
     @staticmethod

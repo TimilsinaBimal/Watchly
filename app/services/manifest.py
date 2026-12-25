@@ -79,7 +79,9 @@ class ManifestService:
 
         language = user_settings.language
         tmdb_key = resolve_tmdb_api_key(user_settings)
-        profile_service = ProfileService(language=language, tmdb_api_key=tmdb_key)
+        profile_service = ProfileService(
+            language=language, tmdb_api_key=tmdb_key, taste_memory=user_settings.taste_memory
+        )
 
         async def build(content_type: str) -> None:
             try:
@@ -130,7 +132,11 @@ class ManifestService:
                 "scrob",
             ):
                 tmdb_key = resolve_tmdb_api_key(ctx.user_settings)
-                catalog_def_service = DynamicCatalogService(language=ctx.user_settings.language, tmdb_api_key=tmdb_key)
+                catalog_def_service = DynamicCatalogService(
+                    language=ctx.user_settings.language,
+                    tmdb_api_key=tmdb_key,
+                    taste_memory=ctx.user_settings.taste_memory,
+                )
                 fetched_catalogs = await catalog_def_service.get_dynamic_catalogs(
                     ctx.library, ctx.user_settings, token=token
                 )
