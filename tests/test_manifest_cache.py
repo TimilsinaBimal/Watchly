@@ -150,15 +150,25 @@ def test_a_manifest_whose_rows_failed_to_build_is_not_cached(fake_redis, count_b
     assert not any("manifest" in key for key in fake_redis.data)
 
 
-def test_a_manifest_with_an_untranslated_name_is_not_cached(fake_redis, count_builds, monkeypatch):
+def test_a_manifest_with_an_untranslated_name_is_cached_briefly(fake_redis, count_builds, monkeypatch):
+    """Long enough that a translator outage isn't a rebuild per request, each one
+    picking new rows; short enough that English names don't stand for a day."""
     from app.services.translation import TranslationService
 
     async def google_is_down(self, text, target_lang):
         raise ConnectionError("translate unreachable")
 
+    ttls = []
+    real_set = fake_redis.set
+
+    async def record_ttl(key, value, ttl=None):
+        ttls.append(ttl)
+        return await real_set(key, value, ttl)
+
     monkeypatch.setattr(TranslationService, "translate", google_is_down)
+    monkeypatch.setattr("app.services.user_cache.redis_service.set", record_ttl)
 
     manifest = asyncio.run(manifest_service.get_manifest_for_token(TOKEN))
 
     assert any(c["name"] == "Action" for c in manifest["catalogs"])
-    assert not any("manifest" in key for key in fake_redis.data)
+    assert ttls == [600]
