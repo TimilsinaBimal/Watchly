@@ -128,13 +128,7 @@ class TranslationService:
             logger.debug(f"Google Translate has no code for '{lang}'; keeping the source text")
             return text
 
-        try:
-            return await self._translate_cached(text, google_lang)
-        except Exception as e:
-            # Fall back to source text on failure but don't cache the fallback —
-            # otherwise a transient API blip poisons the cache for 7 days.
-            logger.warning(f"Translation failed for '{text}' to '{lang}': {type(e).__name__}: {e}")
-            return text
+        return await self._translate_cached(text, google_lang)
 
     @alru_cache(maxsize=1000, ttl=7 * 24 * 60 * 60)
     async def _translate_cached(self, text: str, lang: str) -> str:
@@ -158,7 +152,7 @@ class TranslationService:
 translation_service = TranslationService()
 
 
-async def apply_catalog_translation(cat: dict[str, Any], target_lang: str | None) -> None:
+async def apply_catalog_translation(cat: dict[str, Any], target_lang: str | None) -> bool:
     """
     Set catalog display name for the user's language.
 
@@ -168,19 +162,30 @@ async def apply_catalog_translation(cat: dict[str, Any], target_lang: str | None
 
     Rows flagged _name_localized were written by the LLM in the user's language
     already; translating them again would only mangle them.
+
+    False means the translation failed and the row kept its English name, so the
+    caller knows not to cache the result.
     """
     if cat.pop("_name_localized", False):
-        return
+        return True
 
+    suffix = None
     if "_catalog_name_prefix" in cat and "_catalog_name_suffix" in cat:
-        prefix = cat.pop("_catalog_name_prefix")
+        text = cat.pop("_catalog_name_prefix")
         suffix = cat.pop("_catalog_name_suffix")
-        label = await translation_service.translate(prefix, target_lang) if target_lang else prefix
-        cat["name"] = f"{label} {suffix}".strip()
-        return
+    else:
+        text = cat.get("name")
 
-    if cat.get("name") and target_lang:
-        try:
-            cat["name"] = await translation_service.translate(cat["name"], target_lang)
-        except Exception as e:
-            logger.warning(f"Failed to translate catalog name '{cat.get('name')}': {e}")
+    translated = True
+    try:
+        label = await translation_service.translate(text, target_lang)
+    except Exception as e:
+        logger.warning(f"Translation failed for '{text}' to '{target_lang}': {type(e).__name__}: {e}")
+        label = text
+        translated = False
+
+    if suffix is not None:
+        cat["name"] = f"{label} {suffix}".strip()
+    elif label:
+        cat["name"] = label
+    return translated

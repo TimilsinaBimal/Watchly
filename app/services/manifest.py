@@ -121,6 +121,7 @@ class ManifestService:
         if profile_name:
             base_manifest["name"] = self._profiled_addon_name(profile_name)
         fetched_catalogs: list[dict[str, Any]] = []
+        complete = True
         try:
             # Trakt/Simkl-only accounts have no Stremio auth key but their
             # external library still drives the dynamic catalogs.
@@ -142,7 +143,7 @@ class ManifestService:
                 )
         except Exception as e:
             logger.exception(f"[{redact_token(token)}] Dynamic catalog build failed: {e}")
-            fetched_catalogs = []
+            complete = False
         finally:
             await ctx.close()
 
@@ -154,30 +155,34 @@ class ManifestService:
         ]
 
         language = ctx.user_settings.language
-        translated = await self._translate_catalogs(all_catalogs, language)
-        sorted_catalogs = sort_catalogs(translated, ctx.user_settings)
+        complete = await self._translate_catalogs(all_catalogs, language) and complete
+        sorted_catalogs = sort_catalogs(all_catalogs, ctx.user_settings)
 
         if sorted_catalogs:
             base_manifest["catalogs"] = sorted_catalogs
 
-        await user_cache.set_manifest(token, base_manifest)
+        # A manifest missing its rows or their translated names is served this once
+        # and built again next time; cached, it would stand for a day.
+        if complete:
+            await user_cache.set_manifest(token, base_manifest)
+        else:
+            logger.warning(f"[{redact_token(token)}] Manifest built incomplete; not caching it")
         return base_manifest
 
     @staticmethod
     def _profiled_addon_name(profile_name: str) -> str:
         return f"{settings.ADDON_NAME} - {profile_name.strip()}"[:64]
 
-    async def _translate_catalogs(self, catalogs: list[dict[str, Any]], language: str | None) -> list[dict[str, Any]]:
-        """Translate catalog names to target language."""
+    async def _translate_catalogs(self, catalogs: list[dict[str, Any]], language: str | None) -> bool:
+        """Translate catalog names in place. False when any of them failed."""
         if not language:
-            return catalogs
+            return True
 
         # Concurrently: each uncached name is a blocking call to Google in a worker
         # thread, and a manifest carries 20-30 of them. Serially that is 20-30 round
         # trips on a cold cache, which is enough to time the manifest request out.
         # Each call mutates its own catalog dict, so there is nothing to collect.
-        await asyncio.gather(*(apply_catalog_translation(cat, language) for cat in catalogs))
-        return catalogs
+        return all(await asyncio.gather(*(apply_catalog_translation(cat, language) for cat in catalogs)))
 
 
 manifest_service = ManifestService()
