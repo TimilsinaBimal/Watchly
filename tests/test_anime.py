@@ -198,3 +198,24 @@ def test_a_failed_build_still_logs_what_a_bug_said(monkeypatch):
         raise TypeError("unsupported operand for score")
 
     assert "TypeError: unsupported operand for score" in failed_build_log(monkeypatch, scoring_bug)
+
+
+def test_a_row_is_filled_from_ranked_candidates_without_enriching_the_rest(monkeypatch):
+    """Enrichment is two TMDB calls a title. Three engines used to enrich every
+    candidate they had, a few hundred for a row of twenty."""
+    from app.services.recommendation.metadata import RecommendationMetadata
+
+    enriched_ids: list[int] = []
+
+    async def fetch_batch(tmdb_service, items, media_type, user_settings=None):
+        enriched_ids.extend(item["id"] for item in items)
+        return [{"id": f"tt{item['id']}"} for item in items]
+
+    monkeypatch.setattr(RecommendationMetadata, "fetch_batch", fetch_batch)
+    ranked = [{"id": n} for n in range(200)]
+
+    row = asyncio.run(RecommendationMetadata.fetch_row(None, ranked, "movie", None, {"tt0", "tt1", "tt2"}, limit=20))
+
+    # The first batch loses three watched titles, so a second one tops the row up.
+    assert [m["id"] for m in row] == [f"tt{n}" for n in range(3, 23)]
+    assert enriched_ids == list(range(40))

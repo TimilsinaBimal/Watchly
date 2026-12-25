@@ -5,6 +5,7 @@ from loguru import logger
 
 from app.core.constants import DEFAULT_CONCURRENCY_LIMIT
 from app.services.poster_ratings.factory import PosterProvider, poster_ratings_factory
+from app.services.recommendation.filtering import filter_watched_by_imdb
 
 
 class RecommendationMetadata:
@@ -195,3 +196,30 @@ class RecommendationMetadata:
                 final_results.append(formatted)
 
         return final_results
+
+    @classmethod
+    async def fetch_row(
+        cls,
+        tmdb_service: Any,
+        ranked: list[dict[str, Any]],
+        media_type: str,
+        user_settings: Any,
+        watched_imdb: set[str],
+        limit: int,
+    ) -> list[dict[str, Any]]:
+        """The first `limit` unwatched titles of a ranked candidate list, enriched.
+
+        Enrichment is two TMDB calls per title, so it runs a row's worth at a time
+        and stops once the row is full. One fixed slice isn't enough: most watched
+        titles are known by IMDb id only, which a candidate has just after
+        enrichment, and a profile ranks titles like them first.
+        """
+        row: list[dict[str, Any]] = []
+        for start in range(0, len(ranked), limit):
+            enriched = await cls.fetch_batch(
+                tmdb_service, ranked[start : start + limit], media_type, user_settings=user_settings
+            )
+            row += filter_watched_by_imdb(enriched, watched_imdb)
+            if len(row) >= limit:
+                break
+        return row[:limit]

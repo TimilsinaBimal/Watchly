@@ -7,7 +7,7 @@ from loguru import logger
 from app.core.settings import UserSettings
 from app.models.profile import TasteProfile
 from app.services.recommendation.digital_release import drop_unreleased_movies
-from app.services.recommendation.filtering import RecommendationFiltering, filter_watched_by_imdb, origin_country_params
+from app.services.recommendation.filtering import RecommendationFiltering, origin_country_params
 from app.services.recommendation.metadata import RecommendationMetadata
 from app.services.recommendation.utils import content_type_to_mtype
 from app.services.tmdb.service import TMDBService
@@ -154,15 +154,9 @@ class CreatorsService:
 
         filtered = await drop_unreleased_movies(filtered, self.tmdb_service, self.user_settings, content_type)
 
-        # Enrich metadata
-        enriched = await RecommendationMetadata.fetch_batch(
-            self.tmdb_service, filtered, content_type, user_settings=self.user_settings
+        return await RecommendationMetadata.fetch_row(
+            self.tmdb_service, filtered, content_type, self.user_settings, watched_imdb, limit
         )
-
-        # Final filter (remove watched by IMDB ID)
-        final = filter_watched_by_imdb(enriched, watched_imdb)
-
-        return final
 
     async def _fetch_discover_page(
         self,
