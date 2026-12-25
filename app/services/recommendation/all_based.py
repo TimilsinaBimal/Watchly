@@ -143,18 +143,13 @@ class AllBasedService:
         scored = []
         if profile:
             for item in filtered:
-                try:
-                    final_score = RecommendationScoring.calculate_final_score(
-                        item=item,
-                        profile=profile,
-                        scorer=self.scorer,
-                        mtype=mtype,
-                    )
-
-                    scored.append((final_score, item))
-                except Exception as e:
-                    logger.debug(f"Failed to score item {item.get('id')}: {e}")
-                    continue
+                final_score = RecommendationScoring.calculate_final_score(
+                    item=item,
+                    profile=profile,
+                    scorer=self.scorer,
+                    mtype=mtype,
+                )
+                scored.append((final_score, item))
 
             # Sort by score
             scored.sort(key=lambda x: x[0], reverse=True)

@@ -71,7 +71,7 @@ class CatalogService:
         # Load credentials (needed for cache check + shuffle settings)
         credentials = await token_store.get_user_data(token)
         if not credentials:
-            logger.error("No credentials found for token")
+            logger.warning(f"[{redact_token(token)}] No stored account for this token")
             raise HTTPException(
                 status_code=401,
                 detail="Invalid or expired token. Please reconfigure the addon.",

@@ -75,17 +75,13 @@ class TopPicksService:
         # 3. Score all candidates with profile
         scored_candidates = []
         for item in filtered_candidates:
-            try:
-                final_score = RecommendationScoring.calculate_final_score(
-                    item=item,
-                    profile=profile,
-                    scorer=self.scorer,
-                    mtype=mtype,
-                )
-                scored_candidates.append((final_score, item))
-            except Exception as e:
-                logger.debug(f"Failed to score item {item.get('id')}: {e}")
-                continue
+            final_score = RecommendationScoring.calculate_final_score(
+                item=item,
+                profile=profile,
+                scorer=self.scorer,
+                mtype=mtype,
+            )
+            scored_candidates.append((final_score, item))
 
         scored_candidates.sort(key=lambda x: x[0], reverse=True)
         logger.debug(f"Scored {len(scored_candidates)} candidates.")
