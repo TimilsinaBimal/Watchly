@@ -12,11 +12,7 @@ from app.services.profile.constants import (
 )
 from app.services.profile.scorer import ProfileScorer
 from app.services.recommendation.digital_release import drop_unreleased_movies
-from app.services.recommendation.filtering import (
-    RecommendationFiltering,
-    apply_discover_filters,
-    filter_watched_by_imdb,
-)
+from app.services.recommendation.filtering import RecommendationFiltering, apply_discover_filters
 from app.services.recommendation.metadata import RecommendationMetadata
 from app.services.recommendation.scoring import RecommendationScoring
 from app.services.recommendation.utils import content_type_to_mtype
@@ -184,13 +180,10 @@ class ThemeBasedService:
             if item["id"] not in seen and item["id"] not in watched_tmdb:
                 unique_results.append(item)
                 seen.add(item["id"])
-            if len(unique_results) >= limit * 2:
-                break
 
-        enriched = await RecommendationMetadata.fetch_batch(
-            self.tmdb_service, unique_results, content_type, user_settings=self.user_settings
+        return await RecommendationMetadata.fetch_row(
+            self.tmdb_service, unique_results, content_type, self.user_settings, watched_imdb, limit
         )
-        return filter_watched_by_imdb(enriched, watched_imdb)[:limit]
 
     def _parse_theme_id(self, theme_id: str) -> tuple[dict, dict, dict]:
         """Parse role-based ID: watchly.theme.a:g123.f:k456.b:y1990"""
