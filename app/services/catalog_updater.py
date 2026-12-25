@@ -15,6 +15,12 @@ from app.services.redis_service import redis_service
 from app.services.stremio.service import StremioBundle
 from app.services.token_store import token_store
 
+# The lock's value while a refresh runs. A finished one rewrites it and leaves the key
+# to expire: other workers read the old last_updated from their process cache for up
+# to 300 s and would start the same refresh again.
+UPDATE_RUNNING = "running"
+UPDATE_POLL_SECONDS = 5.0
+
 
 class CatalogUpdater:
     """
@@ -39,19 +45,16 @@ class CatalogUpdater:
         if exc is not None:
             logger.error(f"Background catalog update task crashed: {exc!r}")
 
-    async def wait_for(self, token: str) -> bool:
-        """Wait for a refresh running here. False when another worker holds the refresh.
-
-        That one can't be awaited from this process, and it rebuilds the rows itself,
-        so the caller leaves its row alone rather than build from the library and
-        profiles being replaced. The lock outlives a finished refresh, so a row that
-        refresh left stale is picked up by a request after the lock expires.
-        """
+    async def wait_for(self, token: str) -> None:
+        """Wait for a refresh running for this token, in this worker or another."""
         task = self._running.get(token)
         if task is not None:
             await asyncio.wait([task])
-            return True
-        return not await redis_service.exists(UPDATE_LOCK_KEY.format(token=token))
+            return
+        # Another worker's task can't be awaited, so watch its lock. The key expires
+        # if that worker dies, which is what bounds this loop.
+        while await redis_service.get(UPDATE_LOCK_KEY.format(token=token)) == UPDATE_RUNNING:
+            await asyncio.sleep(UPDATE_POLL_SECONDS)
 
     def _needs_update(self, credentials: dict[str, Any]) -> bool:
         """Check if catalog update is needed based on last_updated timestamp."""
@@ -203,7 +206,7 @@ class CatalogUpdater:
             return
 
         lock_key = UPDATE_LOCK_KEY.format(token=token)
-        if not await redis_service.set_nx(lock_key, "1", UPDATE_LOCK_TTL_SECONDS):
+        if not await redis_service.set_nx(lock_key, UPDATE_RUNNING, UPDATE_LOCK_TTL_SECONDS):
             logger.debug(f"[{redact_token(token)}] Update running in another worker, skipping")
             return
 
@@ -228,10 +231,11 @@ class CatalogUpdater:
         finally:
             self._updating_tokens.discard(token)
             self._running.pop(token, None)
-            # A finished refresh keeps the lock until it expires: other workers still
-            # hold the old last_updated and would start the same refresh again.
-            if not success:
-                await redis_service.delete(UPDATE_LOCK_KEY.format(token=token))
+            lock_key = UPDATE_LOCK_KEY.format(token=token)
+            if success:
+                await redis_service.set(lock_key, "done", UPDATE_LOCK_TTL_SECONDS)
+            else:
+                await redis_service.delete(lock_key)
 
 
 catalog_updater = CatalogUpdater()
