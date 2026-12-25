@@ -257,3 +257,18 @@ def test_rerating_inside_a_bucket_rebuilds_the_profile(fake_redis):
     build(svc, LibraryCollection(watched=[rated], source="trakt"))
 
     assert calls["full"] == ["movie"]
+
+
+def test_a_title_the_last_build_could_not_score_does_not_trigger_another_build(fake_redis):
+    """TMDB doesn't know every id. Such a title never reaches processed_items, so
+    counting it as new rebuilt the profile, and wiped the rows, on every request."""
+    lib = library(loved=["tt1"], watched=["tt-unknown-to-tmdb"])
+    typed = lib.for_type("movie")
+    profile = TasteProfile(source="trakt", scoring_version=PROFILE_SCORING_VERSION, processed_items={"tt1"})
+    asyncio.run(user_cache.set_profile_and_watched_sets(TOKEN, "movie", profile, set(), set()))
+    asyncio.run(user_cache.set_library_buckets(TOKEN, "movie", typed))
+    svc, calls = service()
+
+    build(svc, lib)
+
+    assert calls == {"full": [], "incremental": []}
