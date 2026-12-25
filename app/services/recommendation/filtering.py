@@ -241,12 +241,23 @@ def build_discover_params(user_settings: Any) -> dict[str, Any]:
 TMDB_DISCOVER_FILTER_KEYS = {"vote_count.gte", "vote_count.lte", "vote_average.gte", "vote_average.lte"}
 
 
+def origin_country_params(user_settings: Any) -> dict[str, str]:
+    """The user's country restriction as a /discover param; empty when there is none."""
+    if not user_settings or not user_settings.origin_countries:
+        return {}
+    return {"with_origin_country": "|".join(user_settings.origin_countries)}
+
+
 def apply_discover_filters(params: dict[str, Any], user_settings: Any) -> dict[str, Any]:
-    """Merge discover params with global user settings (years, quality band)."""
+    """Merge discover params with global user settings (years, quality band, countries).
+
+    A country the caller already asked for wins: the anime row is Japanese by
+    definition, and a theme row's country axis is in its title.
+    """
     if not user_settings:
         return params
 
-    params = {**build_discover_params(user_settings), **params}
+    params = {**build_discover_params(user_settings), **origin_country_params(user_settings), **params}
 
     pop_pref = getattr(user_settings, "popularity", "balanced")
     for key, value in (DISCOVERY_SETTINGS.get(pop_pref) or {}).items():

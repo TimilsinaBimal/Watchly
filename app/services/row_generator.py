@@ -243,15 +243,22 @@ class RowGeneratorService:
         content_type: str = "movie",
         llm_config: LLMConfig | None = None,
         language: str | None = None,
+        allowed_countries: list[str] | None = None,
     ) -> list[RowDefinition]:
         """Generate up to 3 personalized catalog rows.
 
         Without an LLM config (user supplied no key) the rows come purely from
         the template fallback — no LLM calls are made at all.
+
+        A row's country axis is in its title and overrides the user's country
+        restriction at query time, so under a restriction only allowed countries
+        may become an axis.
         """
         genres = profile.get_top_genres(limit=5)
         keywords = profile.get_top_keywords(limit=10)
         countries = profile.get_top_countries(limit=2)
+        if allowed_countries:
+            countries = [c for c in countries if c[0] in allowed_countries]
         runtimes = sorted(profile.runtime_bucket_scores.items(), key=lambda x: x[1], reverse=True)
 
         keyword_names = await self._resolve_keyword_names([kid for kid, _ in keywords])
@@ -259,7 +266,7 @@ class RowGeneratorService:
         if llm_config:
             try:
                 llm_rows = await self._generate_with_llm(
-                    profile, genres, keywords, keyword_names, content_type, llm_config, language
+                    genres, keywords, countries, keyword_names, content_type, llm_config, language
                 )
                 if llm_rows:
                     logger.info(f"Generated {len(llm_rows)} LLM-driven rows for {content_type}")
@@ -308,9 +315,9 @@ class RowGeneratorService:
 
     async def _generate_with_llm(
         self,
-        profile: TasteProfile,
         genres: list[tuple[int, float]],
         keywords: list[tuple[int, float]],
+        countries: list[tuple[str, float]],
         keyword_names: dict[int, str],
         content_type: str,
         llm_config: LLMConfig,
@@ -322,8 +329,7 @@ class RowGeneratorService:
         # Build profile context from actual data
         top_genre_names = [genre_map.get(gid, f"ID:{gid}") for gid, _ in genres[:5]]
         profile_keywords = [name for kid, _ in keywords[:12] if (name := keyword_names.get(kid))]
-        top_countries = profile.get_top_countries(limit=2)
-        country_list = [c for c, _ in top_countries] if top_countries else []
+        country_list = [c for c, _ in countries]
 
         profile_context = f"Top genres: {', '.join(top_genre_names)}."
         if profile_keywords:
@@ -396,7 +402,8 @@ class RowGeneratorService:
                 if kid is not None:
                     axes.append((ROLE_FLAVOR, AXIS_KEYWORD, kid))
 
-            if country:
+            # The model is only told the countries above, but nothing holds it to them.
+            if country in country_list:
                 axes.append((ROLE_FLAVOR, AXIS_COUNTRY, country))
 
             if axes:

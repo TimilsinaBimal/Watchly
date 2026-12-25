@@ -292,7 +292,13 @@ class DynamicCatalogService:
             return media_type, []
 
         language = user_settings.language if user_settings else None
-        rows = await self.row_generator.generate_rows(profile, media_type, llm_config=llm_config, language=language)
+        rows = await self.row_generator.generate_rows(
+            profile,
+            media_type,
+            llm_config=llm_config,
+            language=language,
+            allowed_countries=user_settings.origin_countries if user_settings else None,
+        )
         return media_type, rows
 
     # --- Item-based rows ---

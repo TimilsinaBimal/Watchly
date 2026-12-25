@@ -44,6 +44,7 @@ export function initializeForm(domElements, state, actions) {
     initializeFormSubmission();
     initializeGenreLists();
     initializeLanguageSelect();
+    initializeCountrySelect();
     initializePasswordToggles();
     initializeSuccessHandlers();
     validatePosterRatingApiKey = initializePosterRatingProvider();
@@ -105,6 +106,7 @@ function getRequestPayload() {
         llm_model: document.getElementById('llmModel')?.value.trim() || '',
         excluded_movie_genres: Array.from(document.querySelectorAll('input[name="movie-genre"]:checked')).map(cb => cb.value),
         excluded_series_genres: Array.from(document.querySelectorAll('input[name="series-genre"]:checked')).map(cb => cb.value),
+        origin_countries: Array.from(document.getElementById('originCountries')?.selectedOptions || [], option => option.value),
         watch_history_source: document.getElementById('watchHistorySource')?.value || 'stremio',
     };
 }
@@ -154,6 +156,7 @@ function buildTokenPayload(formData) {
             : undefined,
         excluded_movie_genres: formData.excluded_movie_genres,
         excluded_series_genres: formData.excluded_series_genres,
+        origin_countries: formData.origin_countries,
         watch_history_source: formData.watch_history_source,
         trakt_access_token: window._watchlyOAuth?.trakt?.access_token || undefined,
         trakt_refresh_token: window._watchlyOAuth?.trakt?.refresh_token || undefined,
@@ -338,6 +341,16 @@ function renderGenreList(container, genres, namePrefix) {
             <span class="inline-flex h-10 items-center rounded-full border border-white/10 bg-white/[0.03] px-3.5 text-sm text-neutral-200 transition hover:border-white/20 hover:text-white peer-checked:border-red-400/40 peer-checked:bg-red-500/10 peer-checked:text-red-200 peer-checked:line-through peer-checked:decoration-red-300/60 peer-focus-visible:ring-2 peer-focus-visible:ring-accent/60">${genre.name}</span>
         </label>
     `).join('');
+}
+
+// The page ships ISO codes; the browser knows their names in the visitor's language.
+function initializeCountrySelect() {
+    const select = document.getElementById('originCountries');
+    if (!select) return;
+    const names = new Intl.DisplayNames([navigator.language], { type: 'region' });
+    const options = Array.from(select.options);
+    options.forEach(option => { option.textContent = names.of(option.value); });
+    options.sort((a, b) => a.textContent.localeCompare(b.textContent)).forEach(option => select.appendChild(option));
 }
 
 function initializeLanguageSelect() {

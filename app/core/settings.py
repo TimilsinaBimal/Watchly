@@ -114,6 +114,9 @@ ScrobBaseUrl = Annotated[
 
 
 TasteMemory = Literal["recent", "balanced", "long"]
+# ISO 3166-1 alpha-2. The codes are joined into a TMDB query value, so nothing else may pass.
+CountryCode = Annotated[str, StringConstraints(pattern=r"^[A-Z]{2}$")]
+MAX_ORIGIN_COUNTRIES = 20
 
 
 class UserSettings(BaseModel):
@@ -137,6 +140,11 @@ class UserSettings(BaseModel):
         description="Movies: only recommend titles already released on digital/home media",
     )
     taste_memory: TasteMemory = Field(default="recent", description="How long a watch keeps shaping the profile")
+    origin_countries: list[CountryCode] = Field(
+        default_factory=list,
+        max_length=MAX_ORIGIN_COUNTRIES,
+        description="Only recommend titles from these countries on discover-backed rows; empty means all",
+    )
     simkl_api_key: str | None = Field(default=None, description="Simkl API Key for the user")
     llm: LLMConfig | None = Field(default=None, description="LLM provider configuration for AI features")
     # Superseded by `llm`; kept so accounts configured before multi-provider

@@ -5,6 +5,7 @@
 ### Added
 
 - An "Anime for you" catalog, off by default: Japanese animation ranked against your taste profile, with anime films in the movie row and anime shows in the series row. It follows your discovery style, year range and excluded genres, and leaves out what you have watched (#57).
+- A "Countries" filter under Discovery: pick one or more origin countries and Top Picks, the genre and keyword rows and the creators row only recommend titles from them. The filter runs in the TMDB query, so rows are filled from that country's catalogue instead of being cut down afterwards. "Because you watched" and the loved/liked rows are not filtered, and the anime row stays Japanese (#41).
 - A "Taste memory" setting under Discovery: Recent (the default, unchanged behaviour), Balanced or Long. It sets how fast a watched title fades from the taste profile, so a short binge of one genre no longer has to take over every row, and years of history can keep counting. Changing it rebuilds the profile (#215).
 
 ## 1.19.0 - 2026-12-20

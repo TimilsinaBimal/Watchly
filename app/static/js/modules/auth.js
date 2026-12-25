@@ -527,6 +527,12 @@ async function fetchIdentity(payload) {
             if (s.popularity && popularitySelect) popularitySelect.value = s.popularity;
             const tasteMemorySelect = document.getElementById('tasteMemorySelect');
             if (s.taste_memory && tasteMemorySelect) tasteMemorySelect.value = s.taste_memory;
+            const originCountries = document.getElementById('originCountries');
+            if (originCountries) {
+                Array.from(originCountries.options).forEach(option => {
+                    option.selected = (s.origin_countries || []).includes(option.value);
+                });
+            }
             if (s.year_min && yearMinInput) yearMinInput.value = s.year_min;
             if (yearMaxInput) yearMaxInput.value = s.year_max ?? yearMaxInput.max;
             if (updateYearSlider) updateYearSlider();

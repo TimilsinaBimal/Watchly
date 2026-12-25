@@ -167,6 +167,16 @@
                     <p class="field-hint">How long a title you watched keeps shaping your rows. Recent follows what you are into right now; Long keeps older favourites counting.</p>
                 </div>
 
+                <div class="md:col-span-2">
+                    <label for="originCountries" class="field-label">Countries</label>
+                    <select id="originCountries" multiple size="6" class="input h-auto">
+                        {% for code in country_codes %}
+                        <option value="{{ code }}">{{ code }}</option>
+                        {% endfor %}
+                    </select>
+                    <p class="field-hint">Only recommend titles from the countries you select; hold Ctrl or Cmd to pick several, and leave everything unselected for all countries. Applies to Top Picks, genre and keyword rows and creators. "Because you watched" and loved/liked rows follow the title they start from, and the anime row stays Japanese. A country with few well-rated titles gives short rows; the "Everything" discovery style widens it.</p>
+                </div>
+
                 <div>
                     <label for="sortingOrderSelect" class="field-label">Movies and series order</label>
                     <div class="relative">
