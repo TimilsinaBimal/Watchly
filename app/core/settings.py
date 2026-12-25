@@ -182,6 +182,10 @@ CATALOG_DESCRIPTIONS = {
         "Titles you've already watched, loved or liked, ranked by how well they fit your taste. Anything"
         " watched in the last 6 months is held back, and loved titles get a boost."
     ),
+    "watchly.anime": (
+        "Japanese animation picked for your taste: anime films in the movie row and anime shows in the"
+        " series row, ranked against your profile with watched titles left out."
+    ),
     "watchly.theme": (
         "Dynamic catalogs based on your favorite genres, keyword, countries and many more.Just like netflix."
         " Example: American Horror, Based on Novel or Book etc. This will show atmost 4 catalogs each for"
@@ -251,6 +255,15 @@ def get_default_settings() -> UserSettings:
             CatalogConfig(
                 id="watchly.rewatch",
                 name="Watch it again",
+                enabled=False,
+                enabled_movie=True,
+                enabled_series=True,
+                display_at_home=True,
+                shuffle=False,
+            ),
+            CatalogConfig(
+                id="watchly.anime",
+                name="Anime for you",
                 enabled=False,
                 enabled_movie=True,
                 enabled_series=True,

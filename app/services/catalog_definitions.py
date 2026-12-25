@@ -208,6 +208,7 @@ class DynamicCatalogService:
             )
         )
         catalogs.extend(get_catalogs_from_config(user_settings, "watchly.rewatch", "Watch it again", True, True))
+        catalogs.extend(get_catalogs_from_config(user_settings, "watchly.anime", "Anime for you", True, True))
 
         if token:
             for content_type in ("movie", "series"):

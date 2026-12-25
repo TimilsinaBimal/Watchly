@@ -68,6 +68,7 @@ You choose which of these to enable on the configure page. Each can be toggled p
 | **From your favourite Creators** | `watchly.creators` | Recommendations from directors and lead actors who recur across multiple items in your library — not one-offs. |
 | **Based on what you loved** | `watchly.all.loved` | Recommendations drawn from your entire set of loved items. |
 | **Based on what you liked** | `watchly.liked.all` | Recommendations drawn from your entire set of liked items. |
+| **Anime for you** | `watchly.anime` | Japanese animation ranked against your taste profile: anime films in the movie row, anime shows in the series row. Off by default. |
 
 ## Watch history sources
 

@@ -17,6 +17,7 @@ from app.services.catalog_updater import catalog_updater
 from app.services.context import UserContext, extract_settings, load_user_context
 from app.services.profile.service import ProfileService
 from app.services.recommendation.all_based import AllBasedService
+from app.services.recommendation.anime import AnimeService
 from app.services.recommendation.catalog_utils import clean_meta, shuffle_data_if_needed
 from app.services.recommendation.creators import CreatorsService
 from app.services.recommendation.digital_release import drop_unreleased_movies
@@ -268,6 +269,7 @@ class CatalogService:
             "watchly.all.loved",
             "watchly.liked.all",
             "watchly.rewatch",
+            "watchly.anime",
         ]
         # watchly.loved.* / watchly.watched.* kept for legacy stored manifests
         # — installed Stremio clients may still request these IDs after the
@@ -285,7 +287,7 @@ class CatalogService:
                 detail=(
                     "Invalid id. Supported: 'watchly.rec', 'watchly.creators', "
                     "'watchly.theme.<params>', 'watchly.item.<imdb>', "
-                    "'watchly.all.loved', 'watchly.liked.all', 'watchly.rewatch'"
+                    "'watchly.all.loved', 'watchly.liked.all', 'watchly.rewatch', 'watchly.anime'"
                 ),
             )
 
@@ -304,6 +306,7 @@ class CatalogService:
             "creators": CreatorsService(tmdb_service, user_settings),
             "all_based": AllBasedService(tmdb_service, user_settings),
             "rewatch": RewatchService(tmdb_service, user_settings),
+            "anime": AnimeService(tmdb_service, user_settings),
         }
 
     async def _get_trending_fallback(
@@ -456,6 +459,17 @@ class CatalogService:
                 limit=limit,
             )
             logger.debug(f"Found {len(recommendations)} rewatch picks for {content_type}")
+
+        elif catalog_id == "watchly.anime":
+            anime_service: AnimeService = services["anime"]
+            recommendations = await anime_service.get_anime_picks(
+                profile=profile,
+                content_type=content_type,
+                watched_tmdb=watched_tmdb,
+                watched_imdb=watched_imdb,
+                limit=limit,
+            )
+            logger.debug(f"Found {len(recommendations)} anime picks for {content_type}")
 
         else:
             logger.warning(f"Unknown catalog ID: {catalog_id}")
