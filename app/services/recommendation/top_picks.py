@@ -28,7 +28,6 @@ class TopPicksService:
     2. RecommendationScoring — scores candidates against user profile
     3. apply_diversity_caps — ensures balanced genre/quality distribution
     4. RecommendationMetadata — enriches with full details
-    5. apply_creator_cap — limits per-director/actor saturation
     """
 
     def __init__(self, tmdb_service: TMDBService, user_settings: UserSettings | None = None):
