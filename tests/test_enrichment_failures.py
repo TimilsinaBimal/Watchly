@@ -40,3 +40,17 @@ def test_a_batch_that_mostly_failed_is_not_returned_as_a_short_row():
     """The caller would cache it as today's row."""
     with pytest.raises(RuntimeError, match="10 of 20"):
         enrich({n: 429 for n in range(1, 11)})
+
+
+def test_the_top_picks_quality_gate_uses_the_movie_prior_for_movies():
+    """It had the movie and series priors the wrong way round, so a movie just under
+    the rating floor with a few hundred votes was pulled towards 6.8 and cut."""
+    from app.services.recommendation.diversity import apply_diversity_caps
+    from app.services.recommendation.filtering import RecommendationFiltering
+
+    settings = get_default_settings()
+    min_rating, min_votes = RecommendationFiltering.get_quality_thresholds(settings)
+    assert min_rating < 7.2 and min_votes <= 300
+    movie = {"id": 1, "genre_ids": [18], "vote_average": min_rating - 0.1, "vote_count": 300}
+
+    assert apply_diversity_caps([(0.9, movie)], 20, "movie", settings) == [movie]

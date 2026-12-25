@@ -9,6 +9,13 @@ class RecommendationScoring:
     """
 
     @staticmethod
+    def bayesian_prior(mtype: str) -> float:
+        """The mean rating a title with few votes is pulled towards."""
+        if mtype in ("tv", "series"):
+            return DEFAULT_MINIMUM_RATING_FOR_THEME_BASED_TV
+        return DEFAULT_MINIMUM_RATING_FOR_THEME_BASED_MOVIE
+
+    @staticmethod
     def weighted_rating(vote_avg: float | None, vote_count: int | None, C: float = 6.8, m: int = 150) -> float:
         """IMDb-style weighted rating on 0-10 scale."""
         try:
@@ -62,15 +69,10 @@ class RecommendationScoring:
         profile_score = scorer.score_item(item, profile)
 
         # Calculate weighted rating
-        C = (
-            DEFAULT_MINIMUM_RATING_FOR_THEME_BASED_TV
-            if mtype in ("tv", "series")
-            else DEFAULT_MINIMUM_RATING_FOR_THEME_BASED_MOVIE
-        )
         wr = RecommendationScoring.weighted_rating(
             item.get("vote_average"),
             item.get("vote_count"),
-            C=C,
+            C=RecommendationScoring.bayesian_prior(mtype),
         )
         quality_score = RecommendationScoring.normalize(wr)
 
