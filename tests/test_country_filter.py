@@ -157,3 +157,12 @@ def test_theme_rows_take_no_country_axis_outside_the_restriction(monkeypatch):
 def test_only_country_codes_are_accepted(countries):
     with pytest.raises(ValidationError):
         TokenRequest(origin_countries=countries)
+
+
+def test_top_picks_drop_an_excluded_genre_from_every_source():
+    """Discover takes the exclusion as a query parameter; /recommendations takes none,
+    so its candidates used to reach the row whatever the user excluded."""
+    settings = settings_for()
+    settings.excluded_movie_genres = [str(DRAMA)]
+
+    assert top_picks(FakeTMDB(allowed=""), settings) == []
