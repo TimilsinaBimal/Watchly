@@ -127,3 +127,27 @@ def test_handlers_are_registered_on_the_real_app():
 
     assert Exception in app.exception_handlers
     assert StarletteHTTPException in app.exception_handlers
+
+
+def test_an_unhandled_http_error_does_not_log_its_url():
+    import httpx
+    from loguru import logger
+
+    app = FastAPI()
+    register_exception_handlers(app)
+
+    @app.get("/upstream")
+    async def upstream():
+        request = httpx.Request("GET", f"https://api.example.test/3/movie/1?api_key={SECRET}")
+        httpx.Response(500, request=request).raise_for_status()
+
+    lines = []
+    sink = logger.add(lines.append)
+    try:
+        response = TestClient(app, raise_server_exceptions=False).get("/upstream")
+    finally:
+        logger.remove(sink)
+
+    assert response.status_code == 500
+    assert any("unhandled HTTPStatusError" in line for line in lines)
+    assert not any(SECRET in line for line in lines)
