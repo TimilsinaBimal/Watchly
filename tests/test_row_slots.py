@@ -216,6 +216,8 @@ def test_a_row_with_two_genres_is_queried_for_both():
     service = ThemeBasedService.__new__(ThemeBasedService)
     anchors, flavors, _ = service._parse_theme_id(row_id)
 
-    assert row_id == "watchly.theme.a:g878-80.f:k9-4"
-    assert service._axes_to_params(anchors, "movie") == {"with_genres": "878|80"}
-    assert service._axes_to_params(flavors, "movie") == {"with_keywords": "9|4"}
+    assert row_id == "watchly.theme.a:g80-878.f:k4-9"
+    # The same picks in another order are the same row, or its slot would churn.
+    assert build_row_id([("f", "k", 4), ("a", "g", 80), ("f", "k", 9), ("a", "g", 878)]) == row_id
+    assert service._axes_to_params(anchors, "movie") == {"with_genres": "80|878"}
+    assert service._axes_to_params(flavors, "movie") == {"with_keywords": "4|9"}

@@ -71,7 +71,7 @@ def build_row_id(axes: list[tuple[str, str, Any]]) -> str:
 
     parts = ["watchly.theme"]
     for (role, axis_type), values in sorted(merged.items()):
-        parts.append(f"{role}:{axis_type}{'-'.join(dict.fromkeys(values))}")
+        parts.append(f"{role}:{axis_type}{'-'.join(sorted(set(values)))}")
     return ".".join(parts)
 
 
