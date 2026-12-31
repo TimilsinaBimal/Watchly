@@ -23,6 +23,7 @@ from app.core.settings import (
     get_default_year_range,
 )
 from app.services.redis_service import redis_service
+from app.services.tmdb.countries import COUNTRY_ADJECTIVES
 from app.services.tmdb.genre import movie_genres, series_genres
 from app.services.token_store import token_store
 
@@ -145,6 +146,7 @@ async def configure_page(request: Request, _token: str | None = None):
         max_item_rows=MAX_ITEM_ROWS,
         current_year=get_current_year(),
         year_range_defaults=year_range_defaults,
+        country_codes=sorted(COUNTRY_ADJECTIVES),
         year_slider_floor=YEAR_SLIDER_FLOOR,
         stored_secret_sentinel=STORED_SECRET_SENTINEL,
         movie_genres=movie_genres_list,

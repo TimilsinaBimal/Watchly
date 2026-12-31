@@ -7,7 +7,7 @@ from loguru import logger
 from app.core.settings import UserSettings
 from app.models.profile import TasteProfile
 from app.services.recommendation.digital_release import drop_unreleased_movies
-from app.services.recommendation.filtering import RecommendationFiltering, filter_watched_by_imdb
+from app.services.recommendation.filtering import RecommendationFiltering, filter_watched_by_imdb, origin_country_params
 from app.services.recommendation.metadata import RecommendationMetadata
 from app.services.recommendation.utils import content_type_to_mtype
 from app.services.tmdb.service import TMDBService
@@ -94,6 +94,7 @@ class CreatorsService:
         )
 
         min_rating, min_votes = RecommendationFiltering.get_quality_thresholds(self.user_settings)
+        country_params = origin_country_params(self.user_settings)
         all_candidates = {}
         tasks = []
 
@@ -106,6 +107,7 @@ class CreatorsService:
                     "page": page,
                     "vote_count.gte": min_votes,
                     "vote_average.gte": min_rating,
+                    **country_params,
                 }
                 tasks.append(self._fetch_discover_page(mtype, discover_params, dir_id, "director"))
 
@@ -116,6 +118,7 @@ class CreatorsService:
                     "page": page,
                     "vote_count.gte": min_votes,
                     "vote_average.gte": min_rating,
+                    **country_params,
                 }
                 tasks.append(self._fetch_discover_page(mtype, discover_params, cast_id, "cast"))
 

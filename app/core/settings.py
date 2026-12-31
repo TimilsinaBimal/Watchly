@@ -113,6 +113,12 @@ ScrobBaseUrl = Annotated[
 ]
 
 
+TasteMemory = Literal["recent", "balanced", "long"]
+# ISO 3166-1 alpha-2. The codes are joined into a TMDB query value, so nothing else may pass.
+CountryCode = Annotated[str, StringConstraints(pattern=r"^[A-Z]{2}$")]
+MAX_ORIGIN_COUNTRIES = 20
+
+
 class UserSettings(BaseModel):
     catalogs: list[CatalogConfig]
     stremio_profile_id: str | None = None
@@ -132,6 +138,12 @@ class UserSettings(BaseModel):
     digital_release_only: bool = Field(
         default=False,
         description="Movies: only recommend titles already released on digital/home media",
+    )
+    taste_memory: TasteMemory = Field(default="recent", description="How long a watch keeps shaping the profile")
+    origin_countries: list[CountryCode] = Field(
+        default_factory=list,
+        max_length=MAX_ORIGIN_COUNTRIES,
+        description="Only recommend titles from these countries on discover-backed rows; empty means all",
     )
     simkl_api_key: str | None = Field(default=None, description="Simkl API Key for the user")
     llm: LLMConfig | None = Field(default=None, description="LLM provider configuration for AI features")
@@ -177,6 +189,10 @@ CATALOG_DESCRIPTIONS = {
     "watchly.rewatch": (
         "Titles you've already watched, loved or liked, ranked by how well they fit your taste. Anything"
         " watched in the last 6 months is held back, and loved titles get a boost."
+    ),
+    "watchly.anime": (
+        "Japanese animation picked for your taste: anime films in the movie row and anime shows in the"
+        " series row, ranked against your profile with watched titles left out."
     ),
     "watchly.theme": (
         "Dynamic catalogs based on your favorite genres, keyword, countries and many more.Just like netflix."
@@ -247,6 +263,15 @@ def get_default_settings() -> UserSettings:
             CatalogConfig(
                 id="watchly.rewatch",
                 name="Watch it again",
+                enabled=False,
+                enabled_movie=True,
+                enabled_series=True,
+                display_at_home=True,
+                shuffle=False,
+            ),
+            CatalogConfig(
+                id="watchly.anime",
+                name="Anime for you",
                 enabled=False,
                 enabled_movie=True,
                 enabled_series=True,

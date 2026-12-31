@@ -9,7 +9,7 @@ from loguru import logger
 
 from app.core.config import settings
 from app.core.constants import DEFAULT_CATALOG_LIMIT
-from app.core.security import redact_token
+from app.core.security import error_text, redact_token
 from app.core.settings import UserSettings, resolve_tmdb_api_key
 from app.models.library import LibraryCollection
 from app.models.profile import TasteProfile
@@ -17,6 +17,7 @@ from app.services.catalog_updater import catalog_updater
 from app.services.context import UserContext, extract_settings, load_user_context
 from app.services.profile.service import ProfileService
 from app.services.recommendation.all_based import AllBasedService
+from app.services.recommendation.anime import AnimeService
 from app.services.recommendation.catalog_utils import clean_meta, shuffle_data_if_needed
 from app.services.recommendation.creators import CreatorsService
 from app.services.recommendation.digital_release import drop_unreleased_movies
@@ -246,7 +247,7 @@ class CatalogService:
             return data, headers
 
         except Exception as e:
-            logger.error(f"[{redact_token(ctx.token)}] Failed to generate catalog: {e}")
+            logger.error(f"[{redact_token(ctx.token)}] Failed to generate {content_type}/{catalog_id}: {error_text(e)}")
 
             # A stale copy, when one exists, is served before this is ever reached.
             return {"metas": []}, headers
@@ -268,6 +269,7 @@ class CatalogService:
             "watchly.all.loved",
             "watchly.liked.all",
             "watchly.rewatch",
+            "watchly.anime",
         ]
         # watchly.loved.* / watchly.watched.* kept for legacy stored manifests
         # — installed Stremio clients may still request these IDs after the
@@ -285,7 +287,7 @@ class CatalogService:
                 detail=(
                     "Invalid id. Supported: 'watchly.rec', 'watchly.creators', "
                     "'watchly.theme.<params>', 'watchly.item.<imdb>', "
-                    "'watchly.all.loved', 'watchly.liked.all', 'watchly.rewatch'"
+                    "'watchly.all.loved', 'watchly.liked.all', 'watchly.rewatch', 'watchly.anime'"
                 ),
             )
 
@@ -295,13 +297,16 @@ class CatalogService:
         tmdb_service = get_tmdb_service(language=language, api_key=tmdb_key)
         return {
             "tmdb": tmdb_service,
-            "profile": ProfileService(language=language, tmdb_api_key=tmdb_key),
+            "profile": ProfileService(
+                language=language, tmdb_api_key=tmdb_key, taste_memory=user_settings.taste_memory
+            ),
             "item": ItemBasedService(tmdb_service, user_settings),
             "theme": ThemeBasedService(tmdb_service, user_settings),
             "top_picks": TopPicksService(tmdb_service, user_settings),
             "creators": CreatorsService(tmdb_service, user_settings),
             "all_based": AllBasedService(tmdb_service, user_settings),
             "rewatch": RewatchService(tmdb_service, user_settings),
+            "anime": AnimeService(tmdb_service, user_settings),
         }
 
     async def _get_trending_fallback(
@@ -454,6 +459,17 @@ class CatalogService:
                 limit=limit,
             )
             logger.debug(f"Found {len(recommendations)} rewatch picks for {content_type}")
+
+        elif catalog_id == "watchly.anime":
+            anime_service: AnimeService = services["anime"]
+            recommendations = await anime_service.get_anime_picks(
+                profile=profile,
+                content_type=content_type,
+                watched_tmdb=watched_tmdb,
+                watched_imdb=watched_imdb,
+                limit=limit,
+            )
+            logger.debug(f"Found {len(recommendations)} anime picks for {content_type}")
 
         else:
             logger.warning(f"Unknown catalog ID: {catalog_id}")

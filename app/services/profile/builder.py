@@ -38,14 +38,9 @@ class ProfileBuilder:
     Builds taste profile using additive accumulation.
     """
 
-    def __init__(self, vectorizer: ItemVectorizer):
-        """
-        Initialize profile builder.
-
-        Args:
-            vectorizer: ItemVectorizer for extracting features
-        """
+    def __init__(self, vectorizer: ItemVectorizer, decay_days: float):
         self.vectorizer = vectorizer
+        self.decay_days = decay_days
         self.evidence_calculator = EvidenceCalculator()
 
     async def build_profile(self, scored_items: list[ScoredItem], content_type: str | None = None) -> TasteProfile:
@@ -181,7 +176,7 @@ class ProfileBuilder:
 
         # Calculate evidence weight (loved/liked is already baked into the weight
         # via EvidenceCalculator.weight_from_rating).
-        evidence_weight = self.evidence_calculator.calculate_evidence_weight(item)
+        evidence_weight = self.evidence_calculator.calculate_evidence_weight(item, self.decay_days)
         return features, evidence_weight
 
     def _accumulate_features(

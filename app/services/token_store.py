@@ -2,6 +2,7 @@ import base64
 import copy
 import json
 import secrets
+from functools import lru_cache
 from typing import Any
 
 import redis.asyncio as redis
@@ -13,12 +14,26 @@ from fastapi import HTTPException
 from loguru import logger
 
 from app.core.config import settings
+from app.core.constants import USER_COUNT_FRESH_KEY, USER_COUNT_KEY, USER_COUNT_TTL_SECONDS
 from app.core.security import _SECRET_NESTED_FIELDS, _SECRET_SETTINGS_FIELDS, redact_token
 from app.services.redis_service import redis_service
 from app.services.user_cache import user_cache
 
 # Every Fernet token starts with this (version byte 0x80, base64).
 FERNET_PREFIX = "gAAAAA"
+
+
+@lru_cache(maxsize=1)
+def _cipher_for(token_salt: str) -> Fernet:
+    """Derived once per process: the KDF is tens of milliseconds of blocking CPU,
+    and it used to run for every encrypted field of every record read."""
+    kdf = PBKDF2HMAC(
+        algorithm=hashes.SHA256(),
+        length=32,
+        salt=b"x7FDf9kypzQ1LmR32b8hWv49sKq2Pd8T",
+        iterations=200_000,
+    )
+    return Fernet(base64.urlsafe_b64encode(kdf.derive(token_salt.encode("utf-8"))))
 
 
 class TokenStore:
@@ -42,16 +57,7 @@ class TokenStore:
             raise RuntimeError("TOKEN_SALT must be set to a non-default value before storing credentials.")
 
     def _get_cipher(self) -> Fernet:
-        salt = b"x7FDf9kypzQ1LmR32b8hWv49sKq2Pd8T"
-        kdf = PBKDF2HMAC(
-            algorithm=hashes.SHA256(),
-            length=32,
-            salt=salt,
-            iterations=200_000,
-        )
-
-        key = base64.urlsafe_b64encode(kdf.derive(settings.TOKEN_SALT.encode("utf-8")))
-        return Fernet(key)
+        return _cipher_for(settings.TOKEN_SALT)
 
     def encrypt_token(self, token: str) -> str:
         cipher = self._get_cipher()
@@ -324,10 +330,17 @@ class TokenStore:
             logger.warning(f"Failed to invalidate user data cache during token deletion: {e}")
 
     async def count_users(self) -> int:
-        """Count total users by scanning Redis keys with the configured prefix.
+        """Total users, recounted at most every 12 hours across all workers.
 
-        Cached for 12 hours to avoid frequent Redis scans.
+        The count is a scan of the whole keyspace and both callers are public pages,
+        so the result is kept in Redis. The freshness marker doubles as the lock:
+        whoever sets it recounts, and everyone else serves the last count meanwhile.
         """
+        recount = await redis_service.set_nx(USER_COUNT_FRESH_KEY, "1", USER_COUNT_TTL_SECONDS)
+        cached = await redis_service.get(USER_COUNT_KEY)
+        if cached is not None and not recount:
+            return int(cached)
+
         try:
             client = await redis_service.get_client()
         except (redis.RedisError, OSError) as exc:
@@ -342,6 +355,7 @@ class TokenStore:
         except (redis.RedisError, OSError) as exc:
             logger.warning(f"Failed to scan for user count: {exc}")
             return 0
+        await redis_service.set(USER_COUNT_KEY, total)
         return total
 
 

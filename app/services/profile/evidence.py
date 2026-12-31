@@ -9,7 +9,6 @@ from app.services.profile.constants import (
     EVIDENCE_WEIGHT_LOVED,
     EVIDENCE_WEIGHT_WATCHED_HIGH,
     EVIDENCE_WEIGHT_WATCHED_MEDIUM,
-    RECENCY_HALF_LIFE_DAYS,
 )
 
 # Abandonment thresholds (in minutes of watch time)
@@ -89,7 +88,7 @@ class EvidenceCalculator:
         return 0.0
 
     @staticmethod
-    def calculate_recency_multiplier(last_interaction: datetime | None) -> float:
+    def calculate_recency_multiplier(last_interaction: datetime | None, decay_days: float) -> float:
         """Calculate recency multiplier using exponential decay."""
         if not last_interaction:
             return 0.5
@@ -102,11 +101,11 @@ class EvidenceCalculator:
         if days_ago < 0:
             return 1.0
 
-        multiplier = math.exp(-days_ago / RECENCY_HALF_LIFE_DAYS)
+        multiplier = math.exp(-days_ago / decay_days)
         return max(0.1, multiplier)
 
     @staticmethod
-    def calculate_evidence_weight(item: ScoredItem) -> float:
+    def calculate_evidence_weight(item: ScoredItem, decay_days: float) -> float:
         """
         Calculate final evidence weight for an item.
 
@@ -161,6 +160,6 @@ class EvidenceCalculator:
             except Exception:
                 pass
 
-        recency_multiplier = EvidenceCalculator.calculate_recency_multiplier(last_interaction)
+        recency_multiplier = EvidenceCalculator.calculate_recency_multiplier(last_interaction, decay_days)
 
         return base_weight * recency_multiplier

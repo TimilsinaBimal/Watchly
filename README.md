@@ -68,6 +68,7 @@ You choose which of these to enable on the configure page. Each can be toggled p
 | **From your favourite Creators** | `watchly.creators` | Recommendations from directors and lead actors who recur across multiple items in your library — not one-offs. |
 | **Based on what you loved** | `watchly.all.loved` | Recommendations drawn from your entire set of loved items. |
 | **Based on what you liked** | `watchly.liked.all` | Recommendations drawn from your entire set of liked items. |
+| **Anime for you** | `watchly.anime` | Japanese animation ranked against your taste profile: anime films in the movie row, anime shows in the series row. Off by default. |
 
 ## Watch history sources
 
@@ -87,6 +88,8 @@ A single install uses exactly one source at a time. Switching sources rebuilds y
 All of these are set on the configure page and stored with your token:
 
 - **Discovery style** — `mainstream`, `balanced`, `gems` (highly rated, less popular), or `all`. Controls the quality/popularity band candidates must fall in.
+- **Taste memory** — `recent`, `balanced` or `long`. How long a watched title keeps shaping your profile: the last few weeks, about six months, or a year and more. Default `recent`.
+- **Countries** — only recommend titles from the origin countries you pick (empty means all). Applied where TMDB can filter at the source: Top Picks, genre and keyword rows and creators. "Because you watched" and loved/liked rows are not filtered, and the anime row stays Japanese.
 - **Release-year range** — restrict recommendations to a year window (default 1970–present).
 - **Excluded genres** — hide genres you don't want, configured separately for movies and series.
 - **Display language** — catalog titles and metadata are translated to your chosen language.

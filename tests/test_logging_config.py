@@ -1,5 +1,6 @@
 import sys
 
+import httpx
 from loguru import logger
 
 from app.core.logging import configure_logging
@@ -143,3 +144,22 @@ def teardown_module() -> None:
     """Leave loguru writing to the real stderr for the rest of the suite."""
     logger.remove()
     logger.add(sys.stderr)
+
+
+def test_keys_in_a_logged_url_are_masked(capsys, monkeypatch):
+    """An httpx error quotes the request URL in its text and again in its traceback,
+    and TMDB, Simkl and MDBList take the key as a query parameter."""
+    monkeypatch.setattr("app.core.logging.settings.LOG_LEVEL", "DEBUG")
+    configure_logging()
+    request = httpx.Request("GET", f"https://api.example.test/3/find/tt1?api_key={SECRET}&language=en-US")
+
+    try:
+        httpx.Response(429, request=request).raise_for_status()
+    except httpx.HTTPStatusError as e:
+        logger.exception(f"lookup failed: {e}")
+    logger.warning(f"GET https://api.example.test/sync?apikey={SECRET} and ?client_id={SECRET}")
+
+    output = capsys.readouterr().err
+    assert SECRET not in output
+    assert "api_key=***&language=en-US" in output
+    assert "apikey=*** and ?client_id=***" in output

@@ -4,7 +4,9 @@ from datetime import datetime, timezone
 
 import pytest
 
+from app.core.constants import UPDATE_LOCK_KEY
 from app.core.settings import UserSettings
+from app.services import catalog_updater as catalog_updater_module
 from app.services.recommendation import catalog_service as cs_module
 from app.services.recommendation.catalog_service import catalog_service
 
@@ -28,6 +30,9 @@ class FakeRedis:
     async def delete(self, key: str):
         self.data.pop(key, None)
 
+    async def get(self, key: str):
+        return self.data.get(key)
+
 
 @pytest.fixture
 def harness(monkeypatch):
@@ -35,6 +40,7 @@ def harness(monkeypatch):
     fake_redis = FakeRedis()
     monkeypatch.setattr(cs_module.redis_service, "set_nx", fake_redis.set_nx)
     monkeypatch.setattr(cs_module.redis_service, "delete", fake_redis.delete)
+    monkeypatch.setattr(cs_module.redis_service, "get", fake_redis.get)
 
     state = {"cached": None, "age": 0, "builds": 0, "refresh_due": False}
 
@@ -198,3 +204,25 @@ def test_stale_row_is_rebuilt_after_a_refresh_that_leaves_it(harness, monkeypatc
     """Not every refresh replaces the library: Trakt and Simkl users, a failed fetch, or
     an install missing from the Stremio collection leave the row stale."""
     assert refresh_due_while_stale(harness, monkeypatch, refresh_rebuilds_the_row=False) == 1
+
+
+def test_stale_row_waits_for_a_refresh_another_worker_holds(harness, monkeypatch):
+    """That refresh can't be awaited from here, and a rebuild alongside it would use the
+    library it is replacing. Once it finishes, a row it left stale is rebuilt even though
+    the finished lock is still there."""
+    harness["cached"] = STALE
+    harness["age"] = 10**6
+    harness["refresh_due"] = True
+    lock_key = UPDATE_LOCK_KEY.format(token=TOKEN)
+    harness["redis"].data[lock_key] = catalog_updater_module.UPDATE_RUNNING
+    monkeypatch.setattr(catalog_updater_module, "UPDATE_POLL_SECONDS", 0.01)
+
+    async def scenario():
+        await catalog_service.get_catalog(TOKEN, "movie", "watchly.rec")
+        await asyncio.sleep(0.05)
+        builds_during_refresh = harness["builds"]
+        harness["redis"].data[lock_key] = "done"
+        await asyncio.gather(*list(catalog_service._refresh_tasks))
+        return builds_during_refresh, harness["builds"]
+
+    assert asyncio.run(scenario()) == (0, 1)

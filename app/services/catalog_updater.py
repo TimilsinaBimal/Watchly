@@ -7,11 +7,19 @@ from fastapi import HTTPException
 from loguru import logger
 
 from app.core.config import settings
+from app.core.constants import UPDATE_LOCK_KEY, UPDATE_LOCK_TTL_SECONDS
 from app.core.security import redact_token
 from app.services.auth import auth_service
 from app.services.context import extract_settings
+from app.services.redis_service import redis_service
 from app.services.stremio.service import StremioBundle
 from app.services.token_store import token_store
+
+# The lock's value while a refresh runs. A finished one rewrites it and leaves the key
+# to expire: other workers read the old last_updated from their process cache for up
+# to 300 s and would start the same refresh again.
+UPDATE_RUNNING = "running"
+UPDATE_POLL_SECONDS = 5.0
 
 
 class CatalogUpdater:
@@ -38,10 +46,15 @@ class CatalogUpdater:
             logger.error(f"Background catalog update task crashed: {exc!r}")
 
     async def wait_for(self, token: str) -> None:
-        """Wait for a refresh running for this token, if there is one."""
+        """Wait for a refresh running for this token, in this worker or another."""
         task = self._running.get(token)
         if task is not None:
             await asyncio.wait([task])
+            return
+        # Another worker's task can't be awaited, so watch its lock. The key expires
+        # if that worker dies, which is what bounds this loop.
+        while await redis_service.get(UPDATE_LOCK_KEY.format(token=token)) == UPDATE_RUNNING:
+            await asyncio.sleep(UPDATE_POLL_SECONDS)
 
     def _needs_update(self, credentials: dict[str, Any]) -> bool:
         """Check if catalog update is needed based on last_updated timestamp."""
@@ -169,7 +182,7 @@ class CatalogUpdater:
                 if isinstance(error_auth_key, str) and error_auth_key:
                     description = (
                         "Movie and series recommendations based on your Stremio library.\n\n"
-                        f"⚠️ Status: Error\nFailed to update catalogs: {e}"
+                        f"⚠️ Status: Error\nFailed to update catalogs: {type(e).__name__}"
                     )
                     await bundle.addons.update_description(error_auth_key, description)
             except Exception as update_err:
@@ -179,13 +192,22 @@ class CatalogUpdater:
             await bundle.close()
 
     async def trigger_update(self, token: str, credentials: dict[str, Any]) -> None:
-        """Fire a background catalog update if needed. In-memory lock prevents duplicates."""
+        """Fire a background catalog update if needed, once across all workers.
+
+        A home screen sends its row requests to every worker at once, and each
+        would otherwise start its own full refresh and wipe the others' rows.
+        """
         if token in self._updating_tokens:
             logger.debug(f"[{redact_token(token)}] Update already in progress, skipping")
             return
 
         if not self._needs_update(credentials):
             logger.debug(f"[{redact_token(token)}] Catalog update not needed yet")
+            return
+
+        lock_key = UPDATE_LOCK_KEY.format(token=token)
+        if not await redis_service.set_nx(lock_key, UPDATE_RUNNING, UPDATE_LOCK_TTL_SECONDS):
+            logger.debug(f"[{redact_token(token)}] Update running in another worker, skipping")
             return
 
         self._updating_tokens.add(token)
@@ -197,6 +219,7 @@ class CatalogUpdater:
 
     async def _update_task(self, token: str, credentials: dict[str, Any]) -> None:
         """Background task that performs the actual catalog update."""
+        success = False
         try:
             success = await self.refresh_catalogs_for_credentials(token, credentials, update_timestamp=True)
             if success:
@@ -208,6 +231,11 @@ class CatalogUpdater:
         finally:
             self._updating_tokens.discard(token)
             self._running.pop(token, None)
+            lock_key = UPDATE_LOCK_KEY.format(token=token)
+            if success:
+                await redis_service.set(lock_key, "done", UPDATE_LOCK_TTL_SECONDS)
+            else:
+                await redis_service.delete(lock_key)
 
 
 catalog_updater = CatalogUpdater()

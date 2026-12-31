@@ -4,6 +4,7 @@ from typing import Any
 
 from loguru import logger
 
+from app.core.security import error_text
 from app.core.settings import UserSettings
 from app.models.library import LibraryCollection
 from app.models.profile import TasteProfile
@@ -13,6 +14,7 @@ from app.services.recommendation.filtering import (
     RecommendationFiltering,
     apply_discover_filters,
     filter_items_by_settings,
+    origin_country_params,
 )
 from app.services.recommendation.utils import resolve_tmdb_id
 from app.services.simkl import simkl_service
@@ -220,7 +222,9 @@ class CandidateFetcher:
                 }
                 self._add_discover_task(tasks, mtype, without_genres, **params)
 
-        if top_countries:
+        # Under a country restriction every query above is already limited to the
+        # allowed countries, and this one would ask for the profile's instead.
+        if top_countries and not origin_country_params(self.user_settings):
             country_codes = [c[0] for c in top_countries]
             params = {
                 "with_origin_country": "|".join(country_codes),
@@ -235,7 +239,7 @@ class CandidateFetcher:
         for res in results:
             if isinstance(res, Exception):
                 failed_count += 1
-                logger.warning(f"Discover query failed: {res}")
+                logger.warning(f"Discover query failed: {error_text(res)}")
                 continue
             candidates.extend(res.get("results", []))
 
@@ -268,7 +272,12 @@ class CandidateFetcher:
 
         # 1. Fetch recommendations from top items
         simkl_api_key = self.user_settings.simkl_api_key if self.user_settings else None
-        if simkl_api_key:
+        if origin_country_params(self.user_settings):
+            # Neither source can be asked for a country, and a movie's origin country
+            # is not in a compact result to filter on afterwards.
+            logger.debug("Country restriction set: top picks use discover only")
+            rec_candidates = []
+        elif simkl_api_key:
             rec_candidates = await self.fetch_simkl_recommendations(library_items, content_type, mtype)
             if not rec_candidates:
                 logger.info("Simkl returned no results, falling back to TMDB")

@@ -96,6 +96,23 @@ def test_validation_errors_do_not_log_the_rejected_value(client):
     assert not any(SECRET in line for line in lines)
 
 
+def test_the_account_token_in_the_path_is_redacted(client):
+    from loguru import logger
+
+    token = "AbCdEf0123456789-secret-token"
+    lines = []
+    sink = logger.add(lines.append)
+    try:
+        client.get(f"/{token}/catalog/movie/nothing.json")
+        client.get("/no-such-route")
+    finally:
+        logger.remove(sink)
+
+    assert any("/AbCdEf***/catalog/movie/nothing.json -> 404" in line for line in lines)
+    assert any("/no-such-route -> 404" in line for line in lines)
+    assert not any(token in line for line in lines)
+
+
 def test_unmatched_routes_still_404(client):
     response = client.get("/no-such-route")
 
@@ -110,3 +127,27 @@ def test_handlers_are_registered_on_the_real_app():
 
     assert Exception in app.exception_handlers
     assert StarletteHTTPException in app.exception_handlers
+
+
+def test_an_unhandled_http_error_does_not_log_its_url():
+    import httpx
+    from loguru import logger
+
+    app = FastAPI()
+    register_exception_handlers(app)
+
+    @app.get("/upstream")
+    async def upstream():
+        request = httpx.Request("GET", f"https://api.example.test/3/movie/1?api_key={SECRET}")
+        httpx.Response(500, request=request).raise_for_status()
+
+    lines = []
+    sink = logger.add(lines.append)
+    try:
+        response = TestClient(app, raise_server_exceptions=False).get("/upstream")
+    finally:
+        logger.remove(sink)
+
+    assert response.status_code == 500
+    assert any("unhandled HTTPStatusError" in line for line in lines)
+    assert not any(SECRET in line for line in lines)
