@@ -5,12 +5,7 @@ from app.core.settings import UserSettings
 from app.models.profile import TasteProfile
 from app.services.profile.scorer import ProfileScorer
 from app.services.recommendation.digital_release import drop_unreleased_movies
-from app.services.recommendation.filtering import (
-    RecommendationFiltering,
-    apply_discover_filters,
-    filter_by_genres,
-    filter_watched_by_imdb,
-)
+from app.services.recommendation.filtering import RecommendationFiltering, apply_discover_filters, filter_by_genres
 from app.services.recommendation.metadata import RecommendationMetadata
 from app.services.recommendation.scoring import RecommendationScoring
 from app.services.recommendation.utils import content_type_to_mtype
@@ -70,15 +65,6 @@ class AnimeService:
                 reverse=True,
             )
 
-        # Most watched titles are known by IMDb id only, which a candidate has just
-        # after enrichment, and the profile ranks titles like them first. So enrich a
-        # row's worth at a time until the row is full, not one fixed slice.
-        picks: list[dict[str, Any]] = []
-        for start in range(0, len(filtered), limit):
-            enriched = await RecommendationMetadata.fetch_batch(
-                self.tmdb_service, filtered[start : start + limit], content_type, user_settings=self.user_settings
-            )
-            picks += filter_watched_by_imdb(enriched, watched_imdb)
-            if len(picks) >= limit:
-                break
-        return picks[:limit]
+        return await RecommendationMetadata.fetch_row(
+            self.tmdb_service, filtered, content_type, self.user_settings, watched_imdb, limit
+        )

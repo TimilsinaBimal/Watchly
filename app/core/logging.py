@@ -34,13 +34,17 @@ NO_REQUEST = "-"
 REQUEST_ID_HEADER = "X-Request-ID"
 
 # TMDB, Simkl and MDBList take the key in the query string, and both the text and the
-# traceback of an httpx error quote the whole URL. Call sites are meant not to log
-# those, but there are too many of them for that to be the only guard.
-_URL_SECRET = re.compile(r"\b(api_key|apikey|client_id|client_secret)=[^&\s'\"]+")
+# traceback of an httpx error quote the whole URL. Stremio's likes addon and RPDB take
+# theirs as a path segment, which BaseClient logs with every failed request. Call
+# sites are meant not to log any of it, but there are too many for that to be the
+# only guard.
+_URL_SECRET = re.compile(
+    r"(\b(?:api_key|apikey|client_id|client_secret)=|/movies-shows/|ratingposterdb\.com/)[^&/\s'\"]+"
+)
 
 
 def _write_scrubbed(message: str) -> None:
-    sys.stderr.write(_URL_SECRET.sub(r"\1=***", message))
+    sys.stderr.write(_URL_SECRET.sub(r"\1***", message))
 
 
 def configure_logging() -> None:

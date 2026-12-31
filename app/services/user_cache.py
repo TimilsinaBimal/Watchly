@@ -65,10 +65,10 @@ class UserCacheService:
         except json.JSONDecodeError:
             return None
 
-    async def set_manifest(self, token: str, manifest: dict[str, Any]) -> None:
+    async def set_manifest(self, token: str, manifest: dict[str, Any], ttl: int = MANIFEST_CACHE_TTL_SECONDS) -> None:
         """Cache the assembled manifest for a user."""
         payload = cache_codec.encode(json.dumps(manifest))
-        await redis_service.set(self._manifest_key(token), payload, MANIFEST_CACHE_TTL_SECONDS)
+        await redis_service.set(self._manifest_key(token), payload, ttl)
         logger.debug(f"[{redact_token(token)}...] Cached manifest")
 
     async def invalidate_manifest(self, token: str) -> None:

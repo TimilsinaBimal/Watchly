@@ -5,12 +5,7 @@ from loguru import logger
 
 from app.core.security import error_text
 from app.services.recommendation.digital_release import drop_unreleased_movies
-from app.services.recommendation.filtering import (
-    RecommendationFiltering,
-    filter_by_genres,
-    filter_items_by_settings,
-    filter_watched_by_imdb,
-)
+from app.services.recommendation.filtering import RecommendationFiltering, filter_by_genres, filter_items_by_settings
 from app.services.recommendation.metadata import RecommendationMetadata
 from app.services.recommendation.utils import content_type_to_mtype, resolve_tmdb_id
 from app.services.simkl import simkl_service
@@ -89,15 +84,9 @@ class ItemBasedService:
         filtered = filter_by_genres(candidates, watched_tmdb, excluded_ids)
         filtered = await drop_unreleased_movies(filtered, self.tmdb_service, self.user_settings, content_type)
 
-        # Enrich metadata
-        enriched = await RecommendationMetadata.fetch_batch(
-            self.tmdb_service, filtered, content_type, user_settings=self.user_settings
+        return await RecommendationMetadata.fetch_row(
+            self.tmdb_service, filtered, content_type, self.user_settings, watched_imdb or set(), limit
         )
-
-        # Final filter (remove watched by IMDB ID)
-        final = filter_watched_by_imdb(enriched, watched_imdb or set())
-
-        return final
 
     async def _fetch_candidates_from_simkl(self, imdb_id: str, mtype: str):
         # check if user_settings has simkl api key or not
