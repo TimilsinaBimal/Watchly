@@ -4,6 +4,7 @@
 
 ### Changed
 
+- The Countries filter is now a dropdown that adds each chosen country as a removable pill, instead of a list that needed Ctrl or Cmd to pick several.
 - The "Because you watched/loved", "Based on what you loved/liked" and creators rows now hold 20 titles like the other rows. They used to return every candidate they found, 60 or more, at two TMDB requests per title.
 - The creators row mixes titles from all your recurring directors and actors instead of listing them creator by creator.
 - Self-hosting: `REDIS_CONNECTIONS_THRESHOLD`, `RECOMMENDATION_SOURCE_ITEMS_LIMIT` and `LIBRARY_ITEMS_LIMIT` are removed; nothing read them. The unused `GET /api/meta/images` endpoint is removed.
