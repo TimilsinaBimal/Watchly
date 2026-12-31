@@ -40,7 +40,9 @@ def _verify_state(request: Request, provider: str, state: str | None) -> None:
 
 # ── Trakt OAuth ──────────────────────────────────────────────────────────────
 
-TRAKT_AUTH_URL = "https://trakt.tv/oauth/authorize"
+# Trakt moved sign-in to its own host; the old trakt.tv and api.trakt.tv OAuth
+# URLs are announced to stop working from 2027-02-01.
+TRAKT_AUTH_URL = "https://auth.trakt.tv/oauth/authorize"
 
 
 def _pkce_challenge(verifier: str) -> str:

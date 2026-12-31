@@ -15,6 +15,7 @@
 
 ### Fixed
 
+- Trakt sign-in and token requests now use Trakt's `auth.trakt.tv` host; Trakt has announced that the old sign-in URLs stop working from February 2027. Requests to Trakt also carry a `User-Agent`, which Trakt asks for.
 - Nuvio histories longer than 1000 watched rows are now read in full. Nuvio returns 1000 rows per call and counts every episode as a row, so older films and series were left out of the taste profile.
 - More places where an account token or key could reach the logs are closed: Redis error lines, keys carried in a URL path (Stremio likes, RPDB), and tracebacks uvicorn logs itself.
 - Excluded genres are now enforced on every Top Picks candidate, not only the ones that came from genre discovery.

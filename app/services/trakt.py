@@ -5,6 +5,7 @@ from loguru import logger
 
 from app.core.base_client import BaseClient
 from app.core.config import settings
+from app.core.version import __version__
 from app.models.history import WatchHistory, WatchHistoryItem, parse_iso_datetime
 
 # Trakt's own maximum page size, so this is the fewest requests possible.
@@ -18,9 +19,17 @@ class TraktService:
     """Service for interacting with the Trakt API."""
 
     BASE_URL = "https://api.trakt.tv"
+    # Tokens are issued by the sign-in host, not the API host.
+    TOKEN_URL = "https://auth.trakt.tv/oauth/token"
 
     def __init__(self):
-        self.client = BaseClient(base_url=self.BASE_URL, timeout=15.0, max_retries=3)
+        self.client = BaseClient(
+            base_url=self.BASE_URL,
+            timeout=15.0,
+            max_retries=3,
+            # Trakt asks every client to name itself and may block one that does not.
+            headers={"User-Agent": f"Watchly/{__version__}"},
+        )
 
     async def close(self) -> None:
         await self.client.close()
@@ -51,7 +60,7 @@ class TraktService:
     async def exchange_code(self, code: str, redirect_uri: str, code_verifier: str) -> dict[str, Any]:
         """Exchange authorization code for tokens."""
         return await self.client.post(
-            "/oauth/token",
+            self.TOKEN_URL,
             max_tries=1,
             json={
                 "code": code,
@@ -65,7 +74,7 @@ class TraktService:
     async def refresh_token(self, refresh_token: str, redirect_uri: str) -> dict[str, Any]:
         """Refresh expired Trakt access token."""
         return await self.client.post(
-            "/oauth/token",
+            self.TOKEN_URL,
             max_tries=1,
             json={
                 "refresh_token": refresh_token,
