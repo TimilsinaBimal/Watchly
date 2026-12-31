@@ -21,8 +21,10 @@ FINISHED_COMPLETION = 0.9
 # list comes from sync_pull_watched_items, so this only adds recent unfinished
 # plays. Switch to sync_pull_watch_progress_delta if 200 proves too few.
 PROGRESS_ROW_LIMIT = 200
-# Nuvio's documented default page size: the whole list in one call.
-WATCHED_PAGE_SIZE = 100000
+# Nuvio returns at most 1000 rows per call whatever p_page_size asks for, and
+# every watched episode is a row of its own, so the list is read page by page.
+WATCHED_PAGE_SIZE = 1000
+MAX_WATCHED_PAGES = 100
 
 
 class NuvioService:
@@ -98,6 +100,21 @@ class NuvioService:
         # BaseClient is annotated dict, but PostgREST RPCs return a JSON array.
         return rows if isinstance(rows, list) else []
 
+    async def _get_all_watched(self, access_token: str, profile_id: int) -> list[dict[str, Any]]:
+        rows: list[dict[str, Any]] = []
+        for page in range(1, MAX_WATCHED_PAGES + 1):
+            batch = await self._rpc(
+                "sync_pull_watched_items",
+                {"p_profile_id": profile_id, "p_page": page, "p_page_size": WATCHED_PAGE_SIZE},
+                access_token,
+            )
+            rows.extend(batch)
+            if len(batch) < WATCHED_PAGE_SIZE:
+                return rows
+
+        logger.warning(f"Nuvio watched items: stopped at the {MAX_WATCHED_PAGES}-page cap with {len(rows)} rows")
+        return rows
+
     async def get_history(self, access_token: str, profile_id: int, tmdb_service: TMDBService) -> WatchHistory:
         """Watched titles of one Nuvio profile, keyed on IMDb ids.
 
@@ -106,11 +123,7 @@ class NuvioService:
         degrading to an empty list, which the callers would cache as the library.
         """
         watched, progress = await asyncio.gather(
-            self._rpc(
-                "sync_pull_watched_items",
-                {"p_profile_id": profile_id, "p_page": 1, "p_page_size": WATCHED_PAGE_SIZE},
-                access_token,
-            ),
+            self._get_all_watched(access_token, profile_id),
             self._rpc(
                 "sync_pull_watch_progress",
                 {"p_profile_id": profile_id, "p_limit": PROGRESS_ROW_LIMIT},

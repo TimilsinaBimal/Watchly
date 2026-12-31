@@ -10,6 +10,7 @@
 
 ### Fixed
 
+- Nuvio histories longer than 1000 watched rows are now read in full. Nuvio returns 1000 rows per call and counts every episode as a row, so older films and series were left out of the taste profile.
 - More places where an account token or key could reach the logs are closed: Redis error lines, keys carried in a URL path (Stremio likes, RPDB), and tracebacks uvicorn logs itself.
 - Excluded genres are now enforced on every Top Picks candidate, not only the ones that came from genre discovery.
 - A row titled for two genres or two keywords is now fetched for both; it was fetched for one.
