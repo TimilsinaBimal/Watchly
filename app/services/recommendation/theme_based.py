@@ -12,11 +12,7 @@ from app.services.profile.constants import (
 )
 from app.services.profile.scorer import ProfileScorer
 from app.services.recommendation.digital_release import drop_unreleased_movies
-from app.services.recommendation.filtering import (
-    RecommendationFiltering,
-    apply_discover_filters,
-    filter_watched_by_imdb,
-)
+from app.services.recommendation.filtering import RecommendationFiltering, apply_discover_filters
 from app.services.recommendation.metadata import RecommendationMetadata
 from app.services.recommendation.scoring import RecommendationScoring
 from app.services.recommendation.utils import content_type_to_mtype
@@ -67,7 +63,7 @@ class ThemeBasedService:
         if "era" in all_constraints:
             mandatory_filters["era"] = all_constraints["era"]
 
-        logger.info(f"Theme discovery for {theme_id}: anchors={anchors}, flavors={flavors}, fallbacks={fallbacks}")
+        logger.debug(f"Theme discovery for {theme_id}: anchors={anchors}, flavors={flavors}, fallbacks={fallbacks}")
 
         # ====================
         # PHASE 1: Combined Fetch (ALL constraints)
@@ -94,7 +90,7 @@ class ThemeBasedService:
                     item["_discovery_tier"] = "combined"
                 candidates.extend(res)
 
-        logger.info(f"Phase 1 (combined): {len(candidates)} candidates")
+        logger.debug(f"Phase 1 (combined): {len(candidates)} candidates")
 
         # ====================
         # PHASE 2: Individual Axes (if sparse)
@@ -133,7 +129,7 @@ class ThemeBasedService:
                         item["_discovery_tier"] = "individual"
                     candidates.extend(res)
 
-            logger.info(f"Phase 2 (individual): Total {len(candidates)} candidates")
+            logger.debug(f"Phase 2 (individual): Total {len(candidates)} candidates")
 
         # 4. Expansion Logic if still sparse
         if len(candidates) < limit and anchors:
@@ -184,13 +180,10 @@ class ThemeBasedService:
             if item["id"] not in seen and item["id"] not in watched_tmdb:
                 unique_results.append(item)
                 seen.add(item["id"])
-            if len(unique_results) >= limit * 2:
-                break
 
-        enriched = await RecommendationMetadata.fetch_batch(
-            self.tmdb_service, unique_results, content_type, user_settings=self.user_settings
+        return await RecommendationMetadata.fetch_row(
+            self.tmdb_service, unique_results, content_type, self.user_settings, watched_imdb, limit
         )
-        return filter_watched_by_imdb(enriched, watched_imdb)[:limit]
 
     def _parse_theme_id(self, theme_id: str) -> tuple[dict, dict, dict]:
         """Parse role-based ID: watchly.theme.a:g123.f:k456.b:y1990"""
@@ -338,23 +331,6 @@ class ThemeBasedService:
             return await self._fetch_discover_candidates(content_type, new_params, pages=[1, 2])
 
         return []
-
-    def _calculate_pages_to_fetch(self, num_excluded_genres: int) -> list[int]:
-        """
-        Calculate how many pages to fetch based on excluded genres.
-
-        Args:
-            num_excluded_genres: Number of excluded genres
-
-        Returns:
-            List of page numbers to fetch
-        """
-        if num_excluded_genres > 10:
-            return list(range(1, 11))  # 10 pages
-        elif num_excluded_genres > 5:
-            return list(range(1, 6))  # 5 pages
-        else:
-            return [1, 2, 3]  # 3 pages
 
     async def _fetch_discover_candidates(
         self, content_type: str, params: dict[str, Any], pages: list[int]

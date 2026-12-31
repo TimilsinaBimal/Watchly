@@ -33,7 +33,6 @@ AXIS_GENRE = "g"
 AXIS_KEYWORD = "k"
 AXIS_COUNTRY = "ct"
 AXIS_RUNTIME = "r"
-AXIS_CREATOR = "cr"
 
 
 class RowDefinition(BaseModel):

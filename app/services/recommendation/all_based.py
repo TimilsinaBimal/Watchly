@@ -64,7 +64,7 @@ class AllBasedService:
 
         typed_items = [it for it in items if it.type == content_type]
 
-        logger.info(f"Typed items: {len(typed_items)}")
+        logger.debug(f"Typed items: {len(typed_items)}")
 
         if not typed_items or len(typed_items) == 0:
             return []
@@ -89,21 +89,21 @@ class AllBasedService:
                     candidate_id = candidate.get("id")
                     if candidate_id:
                         all_candidates[candidate_id] = candidate
-                logger.info(f"Fetched {len(all_candidates)} candidates from Simkl")
+                logger.debug(f"Fetched {len(all_candidates)} candidates from Simkl")
                 # filter simkl candidates
                 simkl_candidates = list(all_candidates.values())
                 simkl_candidates = filter_items_by_settings(
                     simkl_candidates, self.user_settings, apply_quality_band=False
                 )
-                logger.info(f"Total {len(simkl_candidates)} after filtering")
+                logger.debug(f"Total {len(simkl_candidates)} after filtering")
             else:
-                logger.info("Simkl returned no results, falling back to TMDB")
+                logger.debug("Simkl returned no results, falling back to TMDB")
 
         # Fall back to TMDB if no Simkl key or Simkl returned nothing
         if not simkl_candidates:
             all_candidates = {}
             tasks = []
-            logger.info(f"Fetching TMDB recommendations for {len(top_items)} top items")
+            logger.debug(f"Fetching TMDB recommendations for {len(top_items)} top items")
 
             for item in top_items:
                 item_id = item.id
@@ -122,7 +122,7 @@ class AllBasedService:
                     if candidate_id:
                         all_candidates[candidate_id] = candidate
 
-            logger.info(f"Fetched {len(all_candidates)} candidates from TMDB")
+            logger.debug(f"Fetched {len(all_candidates)} candidates from TMDB")
 
             # Convert to list
             tmdb_candidates = list(all_candidates.values())
@@ -137,7 +137,7 @@ class AllBasedService:
         filtered = filter_by_genres(candidates, watched_tmdb, excluded_ids)
         filtered = await drop_unreleased_movies(filtered, self.tmdb_service, self.user_settings, content_type)
 
-        logger.info(f"Filtered {len(filtered)} candidates")
+        logger.debug(f"Filtered {len(filtered)} candidates")
 
         # Score with profile if available
         scored = []
@@ -161,10 +161,10 @@ class AllBasedService:
             filtered = [item for _, item in scored]
         else:
             # No profile - just use filtered items sorted by popularity/rating
-            logger.info("No profile available, sorting by popularity")
+            logger.debug("No profile available, sorting by popularity")
             filtered = sorted(filtered, key=lambda x: x.get("popularity", 0) * x.get("vote_average", 0), reverse=True)
 
-        logger.info(f"Scored {len(scored) if scored else len(filtered)} candidates")
+        logger.debug(f"Scored {len(scored) if scored else len(filtered)} candidates")
 
         return await RecommendationMetadata.fetch_row(
             self.tmdb_service, filtered, content_type, self.user_settings, watched_imdb, limit

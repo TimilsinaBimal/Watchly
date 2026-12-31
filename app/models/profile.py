@@ -95,11 +95,6 @@ class TasteProfile(BaseModel):
         """Get top N cast members by score."""
         return sorted(self.cast_scores.items(), key=lambda x: x[1], reverse=True)[:limit]
 
-    def get_top_creators(self, limit: int = 5) -> list[tuple[int, float]]:
-        """Get top N creators (directors + cast merged) by score."""
-        all_creators = {**self.director_scores, **self.cast_scores}
-        return sorted(all_creators.items(), key=lambda x: x[1], reverse=True)[:limit]
-
     def normalize_for_ranking(self) -> dict[str, dict[Any, float]]:
         """Normalize scores for ranking (read-time only).
 

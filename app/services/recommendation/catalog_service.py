@@ -103,14 +103,14 @@ class CatalogService:
             # Stale but serveable: hand it back now and rebuild behind the response.
             # Rebuilding inline meant every row on a home screen stalled for a full
             # rebuild once the cache aged out, which is most of the wait users saw.
-            logger.info(
+            logger.debug(
                 f"[{redact_token(token)}] Catalog stale (age: {age}s) for {content_type}/{catalog_id}, "
                 "serving stale and refreshing in the background"
             )
             self._enqueue_refresh(token, content_type, catalog_id)
             return data, headers
 
-        logger.info(
+        logger.debug(
             f"[{redact_token(token)}] Catalog not cached for {content_type}/{catalog_id}, building from scratch"
         )
 
@@ -170,7 +170,7 @@ class CatalogService:
                 await self._build_catalog(ctx, content_type, catalog_id, self._headers())
             finally:
                 await ctx.close()
-            logger.info(f"[{redact_token(token)}] Background refresh done for {content_type}/{catalog_id}")
+            logger.debug(f"[{redact_token(token)}] Background refresh done for {content_type}/{catalog_id}")
         except Exception as e:
             logger.warning(f"[{redact_token(token)}] Background refresh failed for {content_type}/{catalog_id}: {e}")
         finally:
@@ -184,6 +184,7 @@ class CatalogService:
         headers: dict[str, Any],
     ) -> tuple[dict[str, Any], dict[str, Any]]:
         """Build fresh catalog content using the loaded user context."""
+        started = time.monotonic()
         try:
             # Resolved only for building. The cache key stays the slot id the client
             # asked for, which is the whole point: it survives a definition change.
@@ -235,14 +236,16 @@ class CatalogService:
                 user_settings=ctx.user_settings,
             )
 
-            logger.debug(f"Returning {len(recommendations)} items for {content_type}")
-
             cleaned = [m for m in (clean_meta(m) for m in recommendations) if m is not None]
             cleaned = shuffle_data_if_needed(ctx.user_settings, catalog_id, cleaned)
 
             data = {"metas": cleaned}
             if cleaned:
                 await user_cache.set_catalog(ctx.token, content_type, catalog_id, data, settings.CATALOG_STALE_TTL)
+            logger.info(
+                f"[{redact_token(ctx.token)}] Built {content_type}/{catalog_id}: "
+                f"{len(cleaned)} items in {time.monotonic() - started:.1f}s"
+            )
 
             return data, headers
 
@@ -414,7 +417,7 @@ class CatalogService:
                     limit=limit,
                 )
             else:
-                logger.info(f"No profile for creators, showing trending {content_type}")
+                logger.debug(f"No profile for creators, showing trending {content_type}")
                 recommendations = await self._get_trending_fallback(content_type, limit, user_settings)
             logger.debug(f"Found {len(recommendations)} recommendations from creators")
 
@@ -431,7 +434,7 @@ class CatalogService:
                     limit=limit,
                 )
             else:
-                logger.info(f"No profile for top picks, showing trending {content_type}")
+                logger.debug(f"No profile for top picks, showing trending {content_type}")
                 recommendations = await self._get_trending_fallback(content_type, limit, user_settings)
             logger.debug(f"Found {len(recommendations)} top picks for {content_type}")
 
@@ -447,7 +450,7 @@ class CatalogService:
                 item_type=item_type,
                 profile=profile,
             )
-            logger.info(f"Found {len(recommendations)} recommendations based on all {item_type} items")
+            logger.debug(f"Found {len(recommendations)} recommendations based on all {item_type} items")
 
         elif catalog_id == "watchly.rewatch":
             # Already-watched titles are the whole point, so no watched exclusion here.
