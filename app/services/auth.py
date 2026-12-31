@@ -188,8 +188,9 @@ class AuthService:
         if slug := await self._fetch_trakt_slug(payload.trakt_access_token):
             return slug
 
-        # A returning user's stored access token is regularly past Trakt's ~90
-        # day expiry, so retry once behind a refresh before giving up.
+        # Only a token the page holds live gets here (a stored one arrives as the
+        # sentinel and is not verified). Trakt's last a week, so one left in an open
+        # tab can be expired: retry once behind a refresh before giving up.
         if not refresh_expired or not payload.trakt_refresh_token:
             return None
         if not await self._refresh_trakt_into_payload(payload):
