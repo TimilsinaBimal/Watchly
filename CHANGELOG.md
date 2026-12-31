@@ -1,12 +1,23 @@
 # Changelog
 
-## Unreleased
+## 1.20.0 - 2026-12-31
 
 ### Added
 
 - An "Anime for you" catalog, off by default: Japanese animation ranked against your taste profile, with anime films in the movie row and anime shows in the series row. It follows your discovery style, year range and excluded genres, and leaves out what you have watched (#57).
 - A "Countries" filter under Discovery: pick one or more origin countries and Top Picks, the genre and keyword rows and the creators row only recommend titles from them. The filter runs in the TMDB query, so rows are filled from that country's catalogue instead of being cut down afterwards. "Because you watched" and the loved/liked rows are not filtered, and the anime row stays Japanese (#41).
 - A "Taste memory" setting under Discovery: Recent (the default, unchanged behaviour), Balanced or Long. It sets how fast a watched title fades from the taste profile, so a short binge of one genre no longer has to take over every row, and years of history can keep counting. Changing it rebuilds the profile (#215).
+
+### Changed
+
+- Self-hosting: the uvicorn access log is off, because every request path starts with the account token.
+
+### Fixed
+
+- Account tokens and API keys no longer reach the logs. The access log printed the raw token on every request, error-handler lines printed it in the request path, and a failed TMDB or Simkl request could print the API key from its URL. Tokens are redacted and keys in any logged URL or traceback are masked.
+- With several workers, the daily refresh runs once per account instead of once per worker, and a stale row waits for a refresh running in another worker before it rebuilds.
+- The configure page and `/stats` no longer scan the whole Redis keyspace on every view to count users; the count is refreshed at most every 12 hours.
+- Reading an account record no longer blocks the server while the encryption key is derived again for each field; the key is derived once per process.
 
 ## 1.19.0 - 2026-12-20
 
