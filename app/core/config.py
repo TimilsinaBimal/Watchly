@@ -1,5 +1,6 @@
 from typing import Literal
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -46,6 +47,8 @@ class Settings(BaseSettings):
     TRAKT_CLIENT_SECRET: str | None = None
     SIMKL_CLIENT_ID: str | None = None
     SIMKL_CLIENT_SECRET: str | None = None
+    # int, not Literal[1, 2]: an env value arrives as a string, which a Literal of ints rejects.
+    SIMKL_OAUTH_VERSION: int = Field(default=1, ge=1, le=2)
 
     # Nuvio history source: Nuvio's cloud API by default. Point both at a
     # self-hosted backend (https://github.com/NuvioMedia/self-host) to read

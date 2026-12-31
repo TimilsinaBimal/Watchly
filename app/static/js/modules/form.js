@@ -162,6 +162,8 @@ function buildTokenPayload(formData) {
         trakt_refresh_token: window._watchlyOAuth?.trakt?.refresh_token || undefined,
         trakt_token_expires_at: window._watchlyOAuth?.trakt?.expires_at || undefined,
         simkl_access_token: window._watchlyOAuth?.simkl?.access_token || undefined,
+        simkl_refresh_token: window._watchlyOAuth?.simkl?.refresh_token || undefined,
+        simkl_token_expires_at: window._watchlyOAuth?.simkl?.expires_at || undefined,
         mdblist_api_key: formData.mdblist_api_key || undefined,
         scrob_base_url: formData.scrob_base_url || undefined,
         scrob_api_key: formData.scrob_api_key || undefined,
@@ -260,6 +262,8 @@ function initializeFormSubmission() {
                     profilePayload.trakt_refresh_token = undefined;
                     profilePayload.trakt_token_expires_at = undefined;
                     profilePayload.simkl_access_token = undefined;
+                    profilePayload.simkl_refresh_token = undefined;
+                    profilePayload.simkl_token_expires_at = undefined;
                     profilePayload.mdblist_api_key = undefined;
                     profilePayload.scrob_base_url = undefined;
                     profilePayload.scrob_api_key = undefined;

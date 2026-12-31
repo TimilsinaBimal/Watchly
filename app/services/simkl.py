@@ -72,18 +72,38 @@ class SimklService:
     async def close(self) -> None:
         await self.client.close()
 
-    async def exchange_code(self, code: str, redirect_uri: str, client_id: str, client_secret: str) -> dict[str, Any]:
-        """Exchange authorization code for an access token."""
+    async def exchange_code(
+        self, code: str, redirect_uri: str, client_id: str, client_secret: str, code_verifier: str | None = None
+    ) -> dict[str, Any]:
+        """Exchange an authorization code. A verifier means an OAuth 2.0 app,
+        which has its own token endpoint and rejects the legacy one."""
+        body = {
+            "code": code,
+            "client_id": client_id,
+            "client_secret": client_secret,
+            "redirect_uri": redirect_uri,
+            "grant_type": "authorization_code",
+        }
+        if code_verifier:
+            body["code_verifier"] = code_verifier
         return await self.client.post(
-            "/oauth/token",
+            "/oauth2/token" if code_verifier else "/oauth/token",
             # One attempt: an authorization code is spent by the first request that lands.
             max_tries=1,
+            json=body,
+        )
+
+    async def refresh_token(self, refresh_token: str, client_id: str, client_secret: str) -> dict[str, Any]:
+        return await self.client.post(
+            "/oauth2/token",
+            # One attempt: a refresh that landed has already revoked the access
+            # token in use, so a blind resend would revoke the one just issued.
+            max_tries=1,
             json={
-                "code": code,
+                "grant_type": "refresh_token",
+                "refresh_token": refresh_token,
                 "client_id": client_id,
                 "client_secret": client_secret,
-                "redirect_uri": redirect_uri,
-                "grant_type": "authorization_code",
             },
         )
 

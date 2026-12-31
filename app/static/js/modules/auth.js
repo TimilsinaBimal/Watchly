@@ -812,6 +812,8 @@ function restoreWatchHistoryState(settings) {
     if (settings.simkl_access_token && !hasLiveToken('simkl')) {
         window._watchlyOAuth.simkl = {
             access_token: settings.simkl_access_token,
+            refresh_token: settings.simkl_refresh_token || '',
+            expires_at: settings.simkl_token_expires_at || 0,
         };
         const simklSyncStatus = document.getElementById('simklSyncStatus');
         if (simklSyncStatus) {

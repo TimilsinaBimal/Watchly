@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- Self-hosting: Simkl apps created as OAuth 2.0 apps are supported. Set `SIMKL_OAUTH_VERSION=2` for an app registered since September 2026; sign-in then uses PKCE and the week-long tokens are refreshed automatically. Legacy apps keep working with the setting left unset.
+
 ### Changed
 
 - The Countries filter is now a dropdown that adds each chosen country as a removable pill, instead of a list that needed Ctrl or Cmd to pick several.

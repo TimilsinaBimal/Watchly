@@ -469,6 +469,8 @@ class AuthService:
             trakt_refresh_token=unmasked("trakt_refresh_token", payload.trakt_refresh_token),
             trakt_token_expires_at=payload.trakt_token_expires_at,
             simkl_access_token=unmasked("simkl_access_token", payload.simkl_access_token),
+            simkl_refresh_token=unmasked("simkl_refresh_token", payload.simkl_refresh_token),
+            simkl_token_expires_at=payload.simkl_token_expires_at,
             mdblist_api_key=unmasked("mdblist_api_key", payload.mdblist_api_key),
             scrob_base_url=payload.scrob_base_url,
             scrob_api_key=unmasked("scrob_api_key", payload.scrob_api_key),
