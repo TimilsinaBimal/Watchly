@@ -12,7 +12,7 @@ from app.services.profile.scoring import ScoringService
 from app.services.recommendation.candidate_sources import CandidateFetcher
 from app.services.recommendation.digital_release import drop_unreleased_movies
 from app.services.recommendation.diversity import apply_diversity_caps
-from app.services.recommendation.filtering import filter_watched_by_imdb
+from app.services.recommendation.filtering import RecommendationFiltering, filter_by_genres, filter_watched_by_imdb
 from app.services.recommendation.metadata import RecommendationMetadata
 from app.services.recommendation.scoring import RecommendationScoring
 from app.services.recommendation.utils import content_type_to_mtype
@@ -66,7 +66,10 @@ class TopPicksService:
         all_candidates = await self.candidate_fetcher.fetch_all_candidates(profile, library_items, content_type, mtype)
 
         # 2. Filter out watched items
-        filtered_candidates = [item for item in all_candidates.values() if item.get("id") not in watched_tmdb]
+        # /recommendations and /similar take no filters, so excluded genres are
+        # enforced here; only the discover queries apply them at the source.
+        excluded_ids = RecommendationFiltering.get_excluded_genre_ids(self.user_settings, content_type)
+        filtered_candidates = filter_by_genres(list(all_candidates.values()), watched_tmdb, excluded_ids)
         filtered_candidates = await drop_unreleased_movies(
             filtered_candidates, self.tmdb_service, self.user_settings, content_type
         )
@@ -75,17 +78,13 @@ class TopPicksService:
         # 3. Score all candidates with profile
         scored_candidates = []
         for item in filtered_candidates:
-            try:
-                final_score = RecommendationScoring.calculate_final_score(
-                    item=item,
-                    profile=profile,
-                    scorer=self.scorer,
-                    mtype=mtype,
-                )
-                scored_candidates.append((final_score, item))
-            except Exception as e:
-                logger.debug(f"Failed to score item {item.get('id')}: {e}")
-                continue
+            final_score = RecommendationScoring.calculate_final_score(
+                item=item,
+                profile=profile,
+                scorer=self.scorer,
+                mtype=mtype,
+            )
+            scored_candidates.append((final_score, item))
 
         scored_candidates.sort(key=lambda x: x[0], reverse=True)
         logger.debug(f"Scored {len(scored_candidates)} candidates.")

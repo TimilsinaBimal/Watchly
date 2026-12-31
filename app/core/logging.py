@@ -15,6 +15,7 @@ screen open? Stremio requests every enabled row at once, so anything on that pat
 is multiplied by a dozen.
 """
 
+import logging
 import re
 import sys
 import uuid
@@ -47,6 +48,13 @@ def _write_scrubbed(message: str) -> None:
     sys.stderr.write(_URL_SECRET.sub(r"\1***", message))
 
 
+class _ToLoguru(logging.Handler):
+    """Sends a stdlib log record through loguru, and so through the masked sink."""
+
+    def emit(self, record: logging.LogRecord) -> None:
+        logger.opt(exception=record.exc_info).log(record.levelname, record.getMessage())
+
+
 def configure_logging() -> None:
     """Replace loguru's default handler with a configured one.
 
@@ -72,6 +80,13 @@ def configure_logging() -> None:
         backtrace=True,
         enqueue=False,
     )
+    # Starlette re-raises an unhandled exception after the handler has answered, and
+    # uvicorn logs that traceback itself through stdlib logging. For an httpx error
+    # it quotes the request URL, key included, so it has to pass the same sink.
+    for name in ("uvicorn", "uvicorn.error"):
+        stdlib_logger = logging.getLogger(name)
+        stdlib_logger.handlers = [_ToLoguru()]
+        stdlib_logger.propagate = False
 
 
 def register_request_id_middleware(app: FastAPI) -> None:

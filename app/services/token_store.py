@@ -272,6 +272,7 @@ class TokenStore:
         try:
             data = json.loads(data_raw)
         except json.JSONDecodeError:
+            logger.error(f"[{redact_token(token)}] Stored account record is not valid JSON")
             return None
 
         updated_data = await self._migrate_poster_rating_format_raw(token, key, data)

@@ -159,6 +159,15 @@ def test_only_country_codes_are_accepted(countries):
         TokenRequest(origin_countries=countries)
 
 
+def test_top_picks_drop_an_excluded_genre_from_every_source():
+    """Discover takes the exclusion as a query parameter; /recommendations takes none,
+    so its candidates used to reach the row whatever the user excluded."""
+    settings = settings_for()
+    settings.excluded_movie_genres = [str(DRAMA)]
+
+    assert top_picks(FakeTMDB(allowed=""), settings) == []
+
+
 def test_creators_row_draws_on_every_creator():
     """The row is the first twenty unwatched candidates. Collected creator by creator,
     that was two pages of the top director and nobody else."""

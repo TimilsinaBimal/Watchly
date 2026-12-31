@@ -52,7 +52,7 @@ def apply_diversity_caps(
         if vote_count < min_votes:
             continue
 
-        wr = RecommendationScoring.weighted_rating(vote_avg, vote_count, C=7.2 if mtype == "tv" else 6.8)
+        wr = RecommendationScoring.weighted_rating(vote_avg, vote_count, C=RecommendationScoring.bayesian_prior(mtype))
         if wr < min_rating:
             continue
 
