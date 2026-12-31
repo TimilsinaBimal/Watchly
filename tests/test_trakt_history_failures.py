@@ -41,7 +41,7 @@ def cleared(monkeypatch):
 
 
 def test_a_rejected_token_is_cleared_and_yields_no_history(monkeypatch, cleared):
-    monkeypatch.setattr("app.services.trakt.trakt_service.get_history", trakt_rejecting(401))
+    monkeypatch.setattr("app.services.profile.service.trakt_service.get_history", trakt_rejecting(401))
 
     history, missing, revoked = asyncio.run(
         ProfileService().fetch_external_watch_history("trakt", settings_with_trakt_token("stale"), TOKEN)
@@ -53,7 +53,7 @@ def test_a_rejected_token_is_cleared_and_yields_no_history(monkeypatch, cleared)
 
 
 def test_a_trakt_outage_keeps_the_token_and_yields_no_history(monkeypatch, cleared):
-    monkeypatch.setattr("app.services.trakt.trakt_service.get_history", trakt_rejecting(503))
+    monkeypatch.setattr("app.services.profile.service.trakt_service.get_history", trakt_rejecting(503))
 
     history, missing, revoked = asyncio.run(
         ProfileService().fetch_external_watch_history("trakt", settings_with_trakt_token("fine"), TOKEN)
@@ -66,7 +66,7 @@ def test_a_trakt_outage_keeps_the_token_and_yields_no_history(monkeypatch, clear
 
 def test_a_failed_refresh_after_401_keeps_the_token(monkeypatch, cleared):
     """Trakt rotates refresh tokens: a concurrent request may already have spent this one."""
-    monkeypatch.setattr("app.services.trakt.trakt_service.get_history", trakt_rejecting(401))
+    monkeypatch.setattr("app.services.profile.service.trakt_service.get_history", trakt_rejecting(401))
 
     async def refresh_lost(self, token, refresh_token):
         return None

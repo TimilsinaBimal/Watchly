@@ -24,6 +24,7 @@ PROFILE_SCORING_VERSION: int = 5
 # cache keys
 LIBRARY_ITEMS_KEY: str = "watchly:library_items:{token}"
 NUVIO_REFRESH_LOCK_KEY: str = "watchly:nuvio_refresh:{token}"
+TRAKT_REFRESH_LOCK_KEY: str = "watchly:trakt_refresh:{token}"
 SIMKL_REFRESH_LOCK_KEY: str = "watchly:simkl_refresh:{token}"
 UPDATE_LOCK_KEY: str = "watchly:updatelock:{token}"
 USER_COUNT_KEY: str = "watchly:user_count"

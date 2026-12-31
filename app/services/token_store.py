@@ -260,6 +260,12 @@ class TokenStore:
     # 5-minute TTL: keeps reads cheap under bursty traffic but bounds the window
     # in which a deleted token can keep authenticating on a worker that didn't
     # observe the local cache invalidation (e.g. multi-worker deployments).
+    async def get_user_data_fresh(self, token: str) -> dict[str, Any] | None:
+        """Read past the per-process cache, which can hold a record for five minutes
+        after another worker replaced a provider's tokens in it."""
+        self._get_user_data_cached.cache_invalidate(token)
+        return await self.get_user_data(token)
+
     @alru_cache(maxsize=2000, ttl=300)
     async def _get_user_data_cached(self, token: str) -> dict[str, Any] | None:
         logger.debug(f"[{redact_token(token)}] Credential cache miss, reading Redis")

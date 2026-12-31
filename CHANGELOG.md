@@ -16,6 +16,7 @@
 ### Fixed
 
 - Trakt sign-in and token requests now use Trakt's `auth.trakt.tv` host; Trakt has announced that the old sign-in URLs stop working from February 2027. Requests to Trakt also carry a `User-Agent`, which Trakt asks for.
+- Trakt tokens are no longer refreshed on every history fetch. Trakt shortened access tokens to 7 days, the same as Watchly's refresh-ahead window, so every fetch spent a single-use refresh token and concurrent rows could end the session. Tokens are now renewed in their last day, once per account, and a session Trakt no longer recognises shows as disconnected instead of silently falling back to the Stremio library.
 - Nuvio histories longer than 1000 watched rows are now read in full. Nuvio returns 1000 rows per call and counts every episode as a row, so older films and series were left out of the taste profile.
 - More places where an account token or key could reach the logs are closed: Redis error lines, keys carried in a URL path (Stremio likes, RPDB), and tracebacks uvicorn logs itself.
 - Excluded genres are now enforced on every Top Picks candidate, not only the ones that came from genre discovery.
