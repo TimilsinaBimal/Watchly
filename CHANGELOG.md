@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+### Changed
+
+- The "Because you watched/loved", "Based on what you loved/liked" and creators rows now hold 20 titles like the other rows. They used to return every candidate they found, 60 or more, at two TMDB requests per title.
+- The creators row mixes titles from all your recurring directors and actors instead of listing them creator by creator.
+- Self-hosting: `REDIS_CONNECTIONS_THRESHOLD`, `RECOMMENDATION_SOURCE_ITEMS_LIMIT` and `LIBRARY_ITEMS_LIMIT` are removed; nothing read them. The unused `GET /api/meta/images` endpoint is removed.
+
+### Fixed
+
+- More places where an account token or key could reach the logs are closed: Redis error lines, keys carried in a URL path (Stremio likes, RPDB), and tracebacks uvicorn logs itself.
+- Excluded genres are now enforced on every Top Picks candidate, not only the ones that came from genre discovery.
+- A row titled for two genres or two keywords is now fetched for both; it was fetched for one.
+- A TMDB rate limit is no longer remembered as "title not found", which dropped titles from the taste profile and from Nuvio and Scrob histories.
+- A row is no longer cached short for a day when TMDB failed for most of its titles, and a manifest is no longer cached for a day without its rows.
+- An account whose addon is missing from the Stremio collection is refreshed once a day instead of on every request.
+- A burst of requests past the Redis connection limit now waits for a connection instead of answering "Invalid or expired token".
+
+## 1.20.0 - 2026-12-31
+
 ### Added
 
 - An "Anime for you" catalog, off by default: Japanese animation ranked against your taste profile, with anime films in the movie row and anime shows in the series row. It follows your discovery style, year range and excluded genres, and leaves out what you have watched (#57).
@@ -10,20 +28,14 @@
 
 ### Changed
 
-- The "Because you watched/loved", "Based on what you loved/liked" and creators rows now hold 20 titles like the other rows. They used to return every candidate they found, 60 or more, at two TMDB requests per title.
-- The creators row mixes titles from all your recurring directors and actors instead of listing them creator by creator.
-- Self-hosting: `REDIS_CONNECTIONS_THRESHOLD`, `RECOMMENDATION_SOURCE_ITEMS_LIMIT` and `LIBRARY_ITEMS_LIMIT` are removed; nothing read them. The unused `GET /api/meta/images` endpoint is removed. The uvicorn access log is off, because every request path starts with the account token.
+- Self-hosting: the uvicorn access log is off, because every request path starts with the account token.
 
 ### Fixed
 
-- Account tokens and API keys no longer reach the logs: the access log, error-handler lines, Redis error lines and any URL in a log line or traceback are redacted or masked.
-- With several workers, the daily refresh runs once per account instead of once per worker.
-- Excluded genres are now enforced on every Top Picks candidate, not only the ones that came from genre discovery.
-- A row titled for two genres or two keywords is now fetched for both; it was fetched for one.
-- A TMDB rate limit is no longer remembered as "title not found", which dropped titles from the taste profile and from Nuvio and Scrob histories.
-- A row is no longer cached short for a day when TMDB failed for most of its titles, and a manifest is no longer cached for a day without its rows.
-- An account whose addon is missing from the Stremio collection is refreshed once a day instead of on every request.
-- A burst of requests past the Redis connection limit now waits for a connection instead of answering "Invalid or expired token".
+- Account tokens and API keys no longer reach the logs. The access log printed the raw token on every request, error-handler lines printed it in the request path, and a failed TMDB or Simkl request could print the API key from its URL. Tokens are redacted and keys in any logged URL or traceback are masked.
+- With several workers, the daily refresh runs once per account instead of once per worker, and a stale row waits for a refresh running in another worker before it rebuilds.
+- The configure page and `/stats` no longer scan the whole Redis keyspace on every view to count users; the count is refreshed at most every 12 hours.
+- Reading an account record no longer blocks the server while the encryption key is derived again for each field; the key is derived once per process.
 
 ## 1.19.0 - 2026-12-20
 
