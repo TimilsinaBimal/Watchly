@@ -1,4 +1,5 @@
 import asyncio
+import random
 from datetime import date
 from typing import Any
 
@@ -7,7 +8,7 @@ from loguru import logger
 from app.core.security import error_text
 from app.core.settings import UserSettings
 from app.models.library import LibraryCollection
-from app.models.profile import TasteProfile
+from app.models.profile import ScoredItem, TasteProfile
 from app.services.profile.sampling import sample_items
 from app.services.profile.scoring import ScoringService
 from app.services.recommendation.filtering import (
@@ -35,6 +36,14 @@ def _era_to_year_start(era: str) -> int | None:
     return era_map.get(era)
 
 
+SEED_COUNT = 15
+# Every watched title scores about 18 before recency adds up to 30, so a draw
+# weighted by the plain score is close to uniform. Squared, a title from this
+# week is drawn about six times as often as one from three years ago; on a
+# 3-year unrated library about half the seeds are then under a year old.
+SEED_WEIGHT_POWER = 2
+
+
 class CandidateFetcher:
     """Fetches recommendation candidates from multiple sources (TMDB, Simkl, Discover)."""
 
@@ -48,6 +57,23 @@ class CandidateFetcher:
         self.user_settings = user_settings
         self.scoring_service = scoring_service or ScoringService()
 
+    def seed_items(self, library_items: LibraryCollection, content_type: str) -> list[ScoredItem]:
+        """The library titles whose recommendations feed Top Picks.
+
+        With the default taste memory these are the strongest titles. In a library
+        with no ratings or rewatches that is just the most recent ones, whatever the
+        decay, so a longer memory draws them at random, weighted by score, instead.
+        """
+        if not self.user_settings or self.user_settings.taste_memory == "recent":
+            return sample_items(library_items, content_type, self.scoring_service, max_items=SEED_COUNT)
+
+        unique = {item.id: item for item in library_items.all_items() if item.type == content_type and item.id}
+        scored = [self.scoring_service.process_item(item) for item in unique.values()]
+        # Weighted draw without replacement (Efraimidis-Spirakis): the largest
+        # u ** (1 / weight) keys are a sample with probability proportional to weight.
+        scored.sort(key=lambda s: random.random() ** (1 / max(s.score, 1.0) ** SEED_WEIGHT_POWER), reverse=True)
+        return scored[:SEED_COUNT]
+
     async def fetch_recommendations_from_top_items(
         self,
         library_items: LibraryCollection,
@@ -55,7 +81,7 @@ class CandidateFetcher:
         mtype: str,
     ) -> list[dict[str, Any]]:
         """Fetch recommendations from top items (loved/watched/liked/added)."""
-        top_items = sample_items(library_items, content_type, self.scoring_service, max_items=15)
+        top_items = self.seed_items(library_items, content_type)
 
         candidates = []
         tmdb_ids = await asyncio.gather(
@@ -92,7 +118,7 @@ class CandidateFetcher:
             logger.warning("Simkl API key not found, skipping Simkl recommendations")
             return []
 
-        top_items = sample_items(library_items, content_type, self.scoring_service, max_items=15)
+        top_items = self.seed_items(library_items, content_type)
 
         imdb_ids = []
         for scored_item in top_items:
