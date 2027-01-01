@@ -221,3 +221,24 @@ def test_a_row_with_two_genres_is_queried_for_both():
     assert build_row_id([("f", "k", 4), ("a", "g", 80), ("f", "k", 9), ("a", "g", 878)]) == row_id
     assert service._axes_to_params(anchors, "movie") == {"with_genres": "80|878"}
     assert service._axes_to_params(flavors, "movie") == {"with_keywords": "4|9"}
+
+
+@pytest.mark.parametrize(("taste_memory", "reach"), [("recent", 3), ("balanced", 10), ("long", 12)])
+def test_a_longer_taste_memory_lets_older_titles_seed_a_row(monkeypatch, taste_memory, reach):
+    offered: list[str] = []
+
+    def first(population, k):
+        offered.extend(item.id for item, _ in population)
+        return population[:k]
+
+    monkeypatch.setattr("app.services.catalog_definitions.random.sample", first)
+    watched = [library_item(f"tt{n}", False, f"2026-02-{n:02d}T00:00:00Z") for n in range(1, 13)]
+    service = DynamicCatalogService(taste_memory=taste_memory)
+
+    asyncio.run(
+        service._add_item_based_rows(
+            [], LibraryCollection(watched=watched), "movie", CatalogConfig(id="watchly.item", rows=1), {}
+        )
+    )
+
+    assert offered == [f"tt{n}" for n in range(12, 12 - reach, -1)]

@@ -48,6 +48,10 @@ TASTE_MEMORY_DAYS: Final[dict[str, float]] = {"recent": 30.0, "balanced": 180.0,
 # 60 days this term always used, so the default ranks titles as before.
 SAMPLING_RECENCY_DAYS: Final[dict[str, float]] = {"recent": 60.0, "balanced": 180.0, "long": 365.0}
 
+# How many of the most recent loved and of the most recent watched titles may
+# seed a "Because you watched/loved" row. A longer memory reaches further back.
+ITEM_ROW_SEED_POOL: Final[dict[str, int]] = {"recent": 3, "balanced": 10, "long": 25}
+
 # Smart Sampling
 # Was 30, which starved the parts of the profile that need volume: the creators
 # catalog only keeps a director or actor appearing at least twice (MIN_FREQUENCY in

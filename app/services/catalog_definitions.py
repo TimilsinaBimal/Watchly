@@ -9,6 +9,7 @@ from loguru import logger
 from app.core.constants import DISCOVER_ONLY_EXTRA
 from app.core.settings import CatalogConfig, LLMConfig, TasteMemory, UserSettings, resolve_llm_config
 from app.models.library import LibraryCollection, StremioLibraryItem
+from app.services.profile.constants import ITEM_ROW_SEED_POOL
 from app.services.profile.service import ProfileService
 from app.services.recommendation.utils import resolve_tmdb_id
 from app.services.row_generator import RowGeneratorService
@@ -99,6 +100,7 @@ class DynamicCatalogService:
     def __init__(self, language: str = "en-US", tmdb_api_key: str | None = None, taste_memory: TasteMemory = "recent"):
         self.language = language
         self.tmdb_api_key = tmdb_api_key
+        self.item_seed_pool = ITEM_ROW_SEED_POOL[taste_memory]
         self.tmdb_service = get_tmdb_service(language=language, api_key=tmdb_api_key)
         self.profile_service = ProfileService(language=language, tmdb_api_key=tmdb_api_key, taste_memory=taste_memory)
         self.row_generator = RowGeneratorService(tmdb_service=self.tmdb_service)
@@ -389,8 +391,8 @@ class DynamicCatalogService:
     ) -> None:
         """Emit `item_config.rows` item-based rows per content type.
 
-        Seed selection: take the 3 most-recent loved items and the 3 most-recent
-        watched items, combine, and sample one distinct seed per row. The label
+        Seed selection: take the most-recent loved items and the most-recent
+        watched items (how many of each follows taste memory), combine, and sample one distinct seed per row. The label
         ("Because you loved X" vs "Because you watched X") follows the bucket
         each seed came from. The configured `name` is for the FE display
         only — the served catalog title is always one of the two dynamic
@@ -409,8 +411,8 @@ class DynamicCatalogService:
         loved.sort(key=self._parse_item_last_watched, reverse=True)
         watched.sort(key=self._parse_item_last_watched, reverse=True)
 
-        loved_pool = loved[:3]
-        watched_pool = watched[:3]
+        loved_pool = loved[: self.item_seed_pool]
+        watched_pool = watched[: self.item_seed_pool]
         # Tag each candidate with its origin bucket so the label can follow
         # the actual pick rather than re-checking flags after the fact.
         candidates: list[tuple[Any, bool]] = [(i, True) for i in loved_pool]
