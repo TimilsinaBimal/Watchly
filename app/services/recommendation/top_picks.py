@@ -34,7 +34,7 @@ class TopPicksService:
         self.tmdb_service: TMDBService = tmdb_service
         self.user_settings: UserSettings | None = user_settings
         self.scorer: ProfileScorer = ProfileScorer()
-        self.scoring_service = ScoringService()
+        self.scoring_service = ScoringService(user_settings.taste_memory if user_settings else "recent")
         self.candidate_fetcher = CandidateFetcher(tmdb_service, user_settings, self.scoring_service)
 
     async def get_top_picks(

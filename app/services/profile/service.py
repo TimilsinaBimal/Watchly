@@ -35,7 +35,7 @@ class ProfileService:
     """Builds, updates, caches, and exposes user taste profiles."""
 
     def __init__(self, language: str = "en-US", tmdb_api_key: str | None = None, taste_memory: TasteMemory = "recent"):
-        self.scoring_service = ScoringService()
+        self.scoring_service = ScoringService(taste_memory)
         tmdb_service = get_tmdb_service(language=language, api_key=tmdb_api_key)
         vectorizer = ItemVectorizer(tmdb_service)
         self.builder = ProfileBuilder(vectorizer, TASTE_MEMORY_DAYS[taste_memory])

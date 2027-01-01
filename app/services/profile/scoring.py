@@ -3,8 +3,10 @@ from datetime import datetime, timezone
 
 from loguru import logger
 
+from app.core.settings import TasteMemory
 from app.models.library import StremioLibraryItem
 from app.models.profile import ScoredItem
+from app.services.profile.constants import SAMPLING_RECENCY_DAYS
 
 
 class ScoringService:
@@ -22,6 +24,9 @@ class ScoringService:
     WEIGHT_RECENCY = 0.30
     WEIGHT_EXPLICIT_RATING = 0.35
     ADDED_TO_LIBRARY_WEIGHT = 0.08
+
+    def __init__(self, taste_memory: TasteMemory = "recent"):
+        self.recency_decay_days = SAMPLING_RECENCY_DAYS[taste_memory]
 
     def process_item(self, raw_item: dict | StremioLibraryItem) -> ScoredItem:
         """
@@ -121,10 +126,8 @@ class ScoringService:
             days_since = max((now - last_watched).days, 0)
 
             MAX_RECENCY_SCORE = 100.0
-            # Days until the score is down to 1/e; it halves after about 42.
-            RECENCY_DECAY_DAYS = 60.0
-
-            recency_score = MAX_RECENCY_SCORE * math.exp(-days_since / RECENCY_DECAY_DAYS)
+            # The decay is the time to 1/e, not a half-life.
+            recency_score = MAX_RECENCY_SCORE * math.exp(-days_since / self.recency_decay_days)
             # Mark as recent if watched within last 30 days
             is_recent = days_since < 30
 

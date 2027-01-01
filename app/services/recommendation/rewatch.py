@@ -60,7 +60,7 @@ class RewatchService:
             logger.debug(f"All {content_type} history is inside the rewatch cooldown, ignoring it")
             pool = LibraryCollection(loved=typed.loved, liked=typed.liked, watched=typed.watched, source=typed.source)
 
-        sampled = sample_items(pool, content_type, ScoringService(), max_items=POOL_SIZE)
+        sampled = sample_items(pool, content_type, ScoringService(self.user_settings.taste_memory), max_items=POOL_SIZE)
         if not sampled:
             return []
 

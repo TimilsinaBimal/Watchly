@@ -43,6 +43,11 @@ CAP_COUNTRY: Final[float] = 20.0
 # its weight (not a half-life; the weight halves after about 0.7 of this).
 TASTE_MEMORY_DAYS: Final[dict[str, float]] = {"recent": 30.0, "balanced": 180.0, "long": 365.0}
 
+# The same setting for the score that ranks library titles against each other
+# (which seed a row, which make the sample of a large library). "recent" is the
+# 60 days this term always used, so the default ranks titles as before.
+SAMPLING_RECENCY_DAYS: Final[dict[str, float]] = {"recent": 60.0, "balanced": 180.0, "long": 365.0}
+
 # Smart Sampling
 # Was 30, which starved the parts of the profile that need volume: the creators
 # catalog only keeps a director or actor appearing at least twice (MIN_FREQUENCY in
