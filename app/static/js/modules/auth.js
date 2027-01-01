@@ -544,6 +544,9 @@ async function fetchIdentity(payload) {
             const digitalReleaseOnly = document.getElementById('digitalReleaseOnly');
             if (digitalReleaseOnly) digitalReleaseOnly.checked = !!s.digital_release_only;
 
+            const cowatchContribute = document.getElementById('cowatchContribute');
+            if (cowatchContribute) cowatchContribute.checked = s.cowatch_contribute !== false;
+
             // Handle poster rating: prefer new format, fallback to old rpdb_key
             const posterRatingProvider = document.getElementById('posterRatingProvider');
             const posterRatingApiKey = document.getElementById('posterRatingApiKey');

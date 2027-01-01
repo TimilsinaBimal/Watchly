@@ -223,6 +223,15 @@
                         <span class="mt-0.5 block text-xs text-neutral-400">Hide titles that are still only in cinemas or not released at all. Release dates are checked for recent movies; older titles always count as released. Series rows are not affected.</span>
                     </span>
                 </label>
+
+                {# Rendered even when the instance has the feature off, so a saved choice round-trips through the form. #}
+                <label class="{{ 'flex' if cowatch_enabled else 'hidden' }} cursor-pointer items-start gap-3 rounded-xl border border-white/10 bg-white/[0.03] p-3.5 md:col-span-2">
+                    <input id="cowatchContribute" type="checkbox" checked class="mt-0.5 h-4 w-4 flex-shrink-0 accent-accent">
+                    <span>
+                        <span class="block text-sm font-medium text-neutral-100">Help improve recommendations for others</span>
+                        <span class="mt-0.5 block text-xs text-neutral-400">Count the titles in your library, without your account, towards the "people like you" rows that every user of this instance sees. Untick to be left out from the next daily rebuild. <a href="/privacy#people-like-you" target="_blank" rel="noopener" class="underline hover:text-neutral-200">How this works</a></span>
+                    </span>
+                </label>
             </div>
         </div>
 

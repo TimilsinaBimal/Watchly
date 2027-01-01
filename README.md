@@ -279,6 +279,8 @@ All settings are environment variables. Only `TOKEN_SALT` and `HOST_NAME` are st
 | `CATALOG_CACHE_TTL` | `60` | `Cache-Control` max-age, in seconds, that Stremio may reuse a catalog response for. |
 | `CATALOG_STALE_TTL` | `604800` | Soft-expiration fallback for cached catalogs (7 d). |
 | `ANNOUNCEMENT_HTML` | `""` | Optional HTML banner shown on the configure page. |
+| `COWATCH_ENABLED` | `true` | The "people like you" rows: once a day, count which titles the accounts of this instance hold together (titles only, never accounts). `false` turns the counting and the rows off. See `/privacy` on your instance. |
+| `COWATCH_MIN_USERS` | `20` | A pair of titles is used only when at least this many accounts hold both. |
 | `ALLOW_SIGNUPS` | `true` | Set to `false` to lock the instance to existing accounts; new signups are rejected. |
 
 ## Optional integrations

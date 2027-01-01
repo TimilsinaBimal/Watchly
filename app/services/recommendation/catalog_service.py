@@ -13,12 +13,14 @@ from app.core.security import error_text, redact_token
 from app.core.settings import UserSettings, resolve_tmdb_api_key
 from app.models.library import LibraryCollection
 from app.models.profile import TasteProfile
+from app.services import cowatch
 from app.services.catalog_updater import catalog_updater
 from app.services.context import UserContext, extract_settings, load_user_context
 from app.services.profile.service import ProfileService
 from app.services.recommendation.all_based import AllBasedService
 from app.services.recommendation.anime import AnimeService
 from app.services.recommendation.catalog_utils import clean_meta, shuffle_data_if_needed
+from app.services.recommendation.cowatch import CowatchService
 from app.services.recommendation.creators import CreatorsService
 from app.services.recommendation.digital_release import drop_unreleased_movies
 from app.services.recommendation.item_based import ItemBasedService
@@ -86,6 +88,8 @@ class CatalogService:
                 await catalog_updater.trigger_update(token, credentials)
             except Exception as e:
                 logger.error(f"[{redact_token(token)}] Failed to trigger auto update: {e}")
+
+        await cowatch.ensure_fresh()
 
         # Check cache first — avoids auth/library/profile loading on cache hit
         cached_result = await user_cache.get_catalog(token, content_type, catalog_id)
@@ -273,6 +277,8 @@ class CatalogService:
             "watchly.liked.all",
             "watchly.rewatch",
             "watchly.anime",
+            "watchly.cowatch.loved",
+            "watchly.cowatch.watched",
         ]
         # watchly.loved.* / watchly.watched.* kept for legacy stored manifests
         # — installed Stremio clients may still request these IDs after the
@@ -310,6 +316,7 @@ class CatalogService:
             "all_based": AllBasedService(tmdb_service, user_settings),
             "rewatch": RewatchService(tmdb_service, user_settings),
             "anime": AnimeService(tmdb_service, user_settings),
+            "cowatch": CowatchService(tmdb_service, user_settings),
         }
 
     async def _get_trending_fallback(
@@ -473,6 +480,16 @@ class CatalogService:
                 limit=limit,
             )
             logger.debug(f"Found {len(recommendations)} anime picks for {content_type}")
+
+        elif catalog_id in ("watchly.cowatch.loved", "watchly.cowatch.watched"):
+            cowatch_service: CowatchService = services["cowatch"]
+            recommendations = await cowatch_service.get_picks(
+                kind=catalog_id.rsplit(".", 1)[1],
+                library_items=library_items,
+                content_type=content_type,
+                watched_imdb=watched_imdb,
+                limit=limit,
+            )
 
         else:
             logger.warning(f"Unknown catalog ID: {catalog_id}")

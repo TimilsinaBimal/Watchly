@@ -2,7 +2,16 @@
 
 ## Unreleased
 
+### Added
+
+- Two new rows, on by default: "Loved by people like you" and "Watched by people like you". They recommend titles that other users of the same Watchly instance loved or watched alongside the titles you did. A row appears once at least 10 such titles exist for you, so it stays hidden on small instances and for libraries nobody else shares.
+- To build those rows, Watchly now counts once a day which titles the accounts of an instance hold together. Only title ids are counted and only totals are kept, never an account; a pair of titles is used only when at least 20 accounts hold both. Every account is counted unless it opts out: untick "Help improve recommendations for others" under Discovery. The new `/privacy` page describes this in full.
+- Self-hosting: this counting is **on by default after upgrading**. Set `COWATCH_ENABLED=false` to turn the counting and both rows off; `COWATCH_MIN_USERS` sets the 20-account threshold. An instance with a single user is unaffected: nothing reaches the threshold, so nothing is stored and no row appears.
+
+
 ### Changed
+
+- A catalog added in a new version now takes its default for accounts saved before it existed, instead of staying off until the next save on the configure page.
 
 - "Because you watched/loved" rows pick their title from your 10 (Balanced) or 25 (Long) most recent watched and loved titles instead of the 3 most recent. Recent still uses 3.
 - With Balanced or Long taste memory, Top Picks no longer always starts from your 15 strongest library titles: it draws 15 at random, weighted by strength. In a library without ratings or rewatches the strongest titles are simply the latest ones, so this is what lets older watches shape Top Picks there. Recent is unchanged.

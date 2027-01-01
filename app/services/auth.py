@@ -461,6 +461,7 @@ class AuthService:
             sorting_order=payload.sorting_order,
             digital_release_only=payload.digital_release_only,
             taste_memory=payload.taste_memory,
+            cowatch_contribute=payload.cowatch_contribute,
             origin_countries=payload.origin_countries,
             simkl_api_key=unmasked("simkl_api_key", payload.simkl_api_key),
             llm=self._unmask_nested_key(payload.llm, self._stored_llm(stored)),

@@ -4,6 +4,7 @@ from urllib.parse import urlparse
 
 from pydantic import BaseModel, Field, StringConstraints, field_validator, model_validator
 
+from app.core.config import settings as app_config
 from app.services.poster_ratings.factory import PosterProvider
 
 # The seed pool is the 3 most-recent loved + 3 most-recent watched items. Capped
@@ -140,6 +141,9 @@ class UserSettings(BaseModel):
         description="Movies: only recommend titles already released on digital/home media",
     )
     taste_memory: TasteMemory = Field(default="recent", description="How long a watch keeps shaping the profile")
+    cowatch_contribute: bool = Field(
+        default=True, description="Count this account's titles in the instance-wide co-watch index"
+    )
     origin_countries: list[CountryCode] = Field(
         default_factory=list,
         max_length=MAX_ORIGIN_COUNTRIES,
@@ -198,6 +202,16 @@ CATALOG_DESCRIPTIONS = {
         "Japanese animation picked for your taste: anime films in the movie row and anime shows in the"
         " series row, ranked against your profile with watched titles left out."
     ),
+    "watchly.cowatch.loved": (
+        "What people with your taste rated highly: titles that Watchly users who loved or liked the same things"
+        " as you also loved or liked, and that you have not watched. Counted across accounts as totals only."
+        " Appears once enough users share titles with you."
+    ),
+    "watchly.cowatch.watched": (
+        "What people with your history watched: titles that Watchly users who watched the same things as you"
+        " also watched, and that you have not. Counted across accounts as totals only. Appears once enough"
+        " users share titles with you."
+    ),
     "watchly.theme": (
         "Dynamic catalogs based on your favorite genres, keyword, countries and many more.Just like netflix."
         " Example: American Horror, Based on Novel or Book etc. This will show atmost 4 catalogs each for"
@@ -231,6 +245,24 @@ def get_default_settings() -> UserSettings:
             CatalogConfig(
                 id="watchly.theme",
                 name="Genre & Keyword Catalogs",
+                enabled=True,
+                enabled_movie=True,
+                enabled_series=True,
+                display_at_home=True,
+                shuffle=False,
+            ),
+            CatalogConfig(
+                id="watchly.cowatch.loved",
+                name="Loved by people like you",
+                enabled=True,
+                enabled_movie=True,
+                enabled_series=True,
+                display_at_home=True,
+                shuffle=False,
+            ),
+            CatalogConfig(
+                id="watchly.cowatch.watched",
+                name="Watched by people like you",
                 enabled=True,
                 enabled_movie=True,
                 enabled_series=True,
@@ -291,6 +323,8 @@ def get_default_catalogs_for_frontend() -> list[dict]:
     settings = get_default_settings()
     catalogs = []
     for catalog in settings.catalogs:
+        if catalog.id.startswith("watchly.cowatch.") and not app_config.COWATCH_ENABLED:
+            continue
         catalogs.append(
             {
                 "id": catalog.id,
@@ -342,7 +376,13 @@ def settings_from_credentials(credentials: dict[str, Any]) -> UserSettings:
         and int(year_max) >= int(saved[:4])
     ):
         settings_dict = {**settings_dict, "year_max": None}
-    return UserSettings(**settings_dict)
+    user_settings = UserSettings(**settings_dict)
+    # A row added after the account was last saved is not in its stored list. It
+    # takes its default, as it does on the configure page, so a row that ships
+    # switched on reaches existing accounts without a re-save.
+    stored_ids = {catalog.id for catalog in user_settings.catalogs}
+    user_settings.catalogs.extend(c for c in get_default_settings().catalogs if c.id not in stored_ids)
+    return user_settings
 
 
 def resolve_tmdb_api_key(user_settings: UserSettings | None) -> str | None:

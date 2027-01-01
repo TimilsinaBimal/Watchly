@@ -6,11 +6,13 @@ from typing import Any, cast
 import httpx
 from loguru import logger
 
+from app.core.config import settings
 from app.core.constants import DISCOVER_ONLY_EXTRA
 from app.core.settings import CatalogConfig, LLMConfig, TasteMemory, UserSettings, resolve_llm_config
 from app.models.library import LibraryCollection, StremioLibraryItem
 from app.services.profile.constants import ITEM_ROW_SEED_POOL
 from app.services.profile.service import ProfileService
+from app.services.recommendation.cowatch import MIN_ROW_TITLES, ranked_ids
 from app.services.recommendation.utils import resolve_tmdb_id
 from app.services.row_generator import RowGeneratorService
 from app.services.tmdb.service import get_tmdb_service
@@ -211,12 +213,34 @@ class DynamicCatalogService:
         )
         catalogs.extend(get_catalogs_from_config(user_settings, "watchly.rewatch", "Watch it again", True, True))
         catalogs.extend(get_catalogs_from_config(user_settings, "watchly.anime", "Anime for you", True, True))
+        if settings.COWATCH_ENABLED:
+            catalogs.extend(await self._cowatch_rows(library_items, user_settings))
 
         if token:
             for content_type in ("movie", "series"):
                 await user_cache.set_row_map(token, content_type, row_slots.get(content_type, {}))
 
         return catalogs
+
+    async def _cowatch_rows(
+        self, library_items: LibraryCollection, user_settings: UserSettings
+    ) -> list[dict[str, Any]]:
+        """The co-watch rows that would have something to show this user.
+
+        Decided here, not when the row is requested: on a small instance, or for a
+        library nobody else shares, the index has nothing, and Stremio would show
+        an empty shelf for a row the manifest promised.
+        """
+        rows = []
+        for kind, name in (("loved", "Loved by people like you"), ("watched", "Watched by people like you")):
+            for row in get_catalogs_from_config(user_settings, f"watchly.cowatch.{kind}", name, True, True):
+                for content_type in ("movie", "series") if row["type"] == "all" else (row["type"],):
+                    held = {item.id for item in library_items.for_type(content_type).all_items()}
+                    found = await ranked_ids(kind, library_items, content_type, user_settings.taste_memory, held)
+                    if len(found) >= MIN_ROW_TITLES:
+                        rows.append(row)
+                        break
+        return rows
 
     # --- Theme catalog building (was ThemeCatalogService) ---
 

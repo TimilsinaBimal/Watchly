@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+
+{% set code = "rounded bg-white/[0.07] px-1.5 py-0.5 font-mono text-[13px] text-neutral-100" %}
+
+{% block title %}Privacy - Watchly{% endblock %}
+
+{% block content %}
+<main class="mx-auto w-full max-w-3xl space-y-10 px-4 pb-16 pt-8 md:px-6 md:pt-12">
+    <header class="page-header flex flex-wrap items-start justify-between gap-4">
+        <div>
+            <h1 class="page-title">Privacy</h1>
+            <p class="page-lead">
+                What this Watchly instance stores about you, and how the "people like you" rows use watch
+                history across accounts.
+            </p>
+        </div>
+        <a href="/configure" class="btn btn-secondary">&larr; Back to Watchly v{{ app_version }}</a>
+    </header>
+
+    <section class="card space-y-3 text-sm leading-relaxed text-neutral-300">
+        <h2 class="card-title">What is stored for your account</h2>
+        <ul class="list-disc space-y-2 pl-5">
+            <li>Your settings, and the credentials you gave Watchly to read your watch history (Stremio, Trakt,
+                Simkl, MDBList, Nuvio or Scrob). Passwords, sign-in keys, tokens and API keys are encrypted.</li>
+            <li>The account id each of those services has for you, so a second sign-in finds the same Watchly
+                account, and the email address of your Stremio account when you sign in with Stremio.</li>
+            <li>A copy of your library from that source: the titles you watched, saved, liked, loved or rated. It
+                is refreshed while you use the addon and deleted 90 days after it was last refreshed.</li>
+            <li>A taste profile computed from that library, and the rows built from it.</li>
+        </ul>
+    </section>
+
+    <section id="people-like-you" class="card space-y-3 text-sm leading-relaxed text-neutral-300">
+        <h2 class="card-title">"Loved by people like you" and "Watched by people like you"</h2>
+        {% if cowatch_enabled %}
+        <p>
+            These two rows recommend titles that other users of this instance watched or loved alongside the
+            titles you did. To build them, Watchly counts once a day how many accounts have each pair of titles
+            in their library.
+        </p>
+        <ul class="list-disc space-y-2 pl-5">
+            <li><strong class="text-neutral-100">What is counted.</strong> Title ids only: for each account, up to
+                100 movies and 100 series it watched, and separately up to 100 of each it liked, loved or rated 7
+                or higher. Titles you rated below 7 and titles you only saved are not counted.</li>
+            <li><strong class="text-neutral-100">What is kept.</strong> For each title, a list of up to 30 other
+                titles and a score. The result holds no account, no token and no list of who watched what.</li>
+            <li><strong class="text-neutral-100">Small groups are left out.</strong> A pair of titles is used only
+                when at least {{ cowatch_min_users }} accounts have both. Titles marked as adult are never shown
+                in these rows.</li>
+            <li><strong class="text-neutral-100">What others can see.</strong> Nobody sees your library or that
+                you exist. Another user may be shown a title because many accounts, possibly including yours,
+                have it next to one of theirs.</li>
+            <li><strong class="text-neutral-100">How long.</strong> The counts are rebuilt every day from the
+                libraries stored at that time. After a week without a rebuild they are deleted.</li>
+        </ul>
+        <h3 class="pt-2 text-sm font-semibold text-neutral-100">Your choices</h3>
+        <ul class="list-disc space-y-2 pl-5">
+            <li><strong class="text-neutral-100">Stop being counted.</strong> Untick "Help improve recommendations
+                for others" under Discovery on the configure page and save. Your titles are left out from the
+                next daily rebuild, so they can remain in the counts for up to 24 hours. You can still see
+                the rows.</li>
+            <li><strong class="text-neutral-100">Hide the rows.</strong> Switch them off in the catalog list. This
+                does not change whether you are counted.</li>
+            <li><strong class="text-neutral-100">Delete your account.</strong> "Delete account" on the configure
+                page removes your settings, credentials, library and profile straight away. Your titles drop out
+                of the counts at the next daily rebuild.</li>
+        </ul>
+        <p>Counting is on by default for every account on this instance.</p>
+        {% else %}
+        <p>This instance has these rows switched off. No watch history is counted across accounts.</p>
+        {% endif %}
+    </section>
+
+    <section class="card space-y-3 text-sm leading-relaxed text-neutral-300">
+        <h2 class="card-title">Services Watchly contacts for you</h2>
+        <ul class="list-disc space-y-2 pl-5">
+            <li><strong class="text-neutral-100">TMDB</strong>, for title details, images and candidate titles.
+                It receives title ids and search filters, with this instance's TMDB key or your own.</li>
+            <li><strong class="text-neutral-100">Your history provider</strong> (Stremio, Trakt, Simkl, MDBList,
+                Nuvio or your Scrob instance), with the credentials you gave, to read your history.</li>
+            <li><strong class="text-neutral-100">An AI provider</strong>, only if you added a key for AI row
+                names. It receives a summary of your taste profile: your top genres, keywords and countries.</li>
+            <li><strong class="text-neutral-100">Google Translate</strong>, only when your language is not
+                English, to translate row names.</li>
+            <li><strong class="text-neutral-100">A poster provider</strong>, only if you added a key for rated
+                posters. Poster addresses in your rows then contain that key and the title id.</li>
+        </ul>
+        <p>
+            Watchly is open source and anyone can host it. This page describes the software; whoever runs the
+            instance you are using is responsible for the data on it.
+        </p>
+    </section>
+</main>
+{% endblock %}

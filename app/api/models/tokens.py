@@ -37,6 +37,7 @@ class TokenRequest(BaseModel):
         default=False, description="Only include movies already released on digital/home media"
     )
     taste_memory: TasteMemory = Field(default="recent", description="How long a watch keeps shaping the profile")
+    cowatch_contribute: bool = Field(default=True, description="Count this account in the co-watch index")
     origin_countries: list[CountryCode] = Field(
         default_factory=list, max_length=MAX_ORIGIN_COUNTRIES, description="Origin countries to recommend from"
     )

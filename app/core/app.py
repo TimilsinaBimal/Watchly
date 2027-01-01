@@ -143,6 +143,7 @@ async def configure_page(request: Request, _token: str | None = None):
         announcement_html=settings.ANNOUNCEMENT_HTML or "",
         languages=languages,
         default_catalogs=default_catalogs,
+        cowatch_enabled=settings.COWATCH_ENABLED,
         max_item_rows=MAX_ITEM_ROWS,
         current_year=get_current_year(),
         year_range_defaults=year_range_defaults,
@@ -166,6 +167,16 @@ def changelog_page():
     changelog_html = markdown.markdown(changelog_path.read_text(), extensions=["extra"])
     template = jinja_env.get_template("changelog.html")
     return HTMLResponse(content=template.render(changelog_html=changelog_html, app_version=__version__))
+
+
+@app.get("/privacy", response_class=HTMLResponse)
+def privacy_page():
+    html_content = jinja_env.get_template("privacy.html").render(
+        app_version=__version__,
+        cowatch_enabled=settings.COWATCH_ENABLED,
+        cowatch_min_users=settings.COWATCH_MIN_USERS,
+    )
+    return HTMLResponse(content=html_content, media_type="text/html")
 
 
 @app.get("/self-host", response_class=HTMLResponse)

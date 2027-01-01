@@ -14,7 +14,7 @@ from fastapi import HTTPException
 from loguru import logger
 
 from app.core.config import settings
-from app.core.constants import USER_COUNT_FRESH_KEY, USER_COUNT_KEY, USER_COUNT_TTL_SECONDS
+from app.core.constants import COWATCH_OPTOUT_KEY, USER_COUNT_FRESH_KEY, USER_COUNT_KEY, USER_COUNT_TTL_SECONDS
 from app.core.security import _SECRET_NESTED_FIELDS, _SECRET_SETTINGS_FIELDS, redact_token
 from app.services.redis_service import redis_service
 from app.services.user_cache import user_cache
@@ -153,6 +153,14 @@ class TokenStore:
             block = user_settings.get(field)
             if block and block.get("api_key"):
                 block["api_key"] = self._encrypt_once(block["api_key"])
+
+        # Before the record, and raising on failure: a saved "don't count me" that
+        # never reached this set would be counted by the next co-watch build.
+        optout_key = COWATCH_OPTOUT_KEY.format(token=token)
+        if user_settings.get("cowatch_contribute", True):
+            await redis_service.delete(optout_key)
+        else:
+            await self._set_with_token_ttl(optout_key, "1")
 
         await self._set_with_token_ttl(key, json.dumps(storage_data))
 
@@ -319,6 +327,7 @@ class TokenStore:
         await redis_service.delete(key)
         # we also need to delete the cached library items, profiles and watched sets
         if token:
+            await redis_service.delete(COWATCH_OPTOUT_KEY.format(token=token))
             try:
                 await user_cache.invalidate_all_user_data(token)
             except Exception as e:
