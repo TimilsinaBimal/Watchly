@@ -376,6 +376,7 @@ Contributions of all sizes are welcome!
 
 If you find Watchly useful, please consider supporting the project:
 - [Buy me Mo:Mo](https://buymemomo.com/timilsinabimal)
+- Star Watchly on [Stremio Addons](https://stremio-addons.net/addons/watchly) so others can find it.
 
 ## Bug reports
 

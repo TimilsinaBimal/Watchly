@@ -8,6 +8,7 @@
 - To build those rows, Watchly now counts once a day which titles the accounts of an instance hold together. Only title ids are counted and only totals are kept, never an account; a pair of titles is used only when at least 20 accounts hold both. Every account is counted unless it opts out: untick "Help improve recommendations for others" under Discovery. The new `/privacy` page describes this in full.
 - Self-hosting: this counting is **on by default after upgrading**. Set `COWATCH_ENABLED=false` to turn the counting and both rows off; `COWATCH_MIN_USERS` sets the 20-account threshold. An instance with a single user is unaffected: nothing reaches the threshold, so nothing is stored and no row appears.
 
+- A `/support` page with the two ways to help: starring Watchly on Stremio Addons and chipping in for hosting. The post-install prompt links to the star page too.
 
 ### Changed
 

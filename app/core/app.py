@@ -169,6 +169,14 @@ def changelog_page():
     return HTMLResponse(content=template.render(changelog_html=changelog_html, app_version=__version__))
 
 
+@app.get("/support", response_class=HTMLResponse)
+async def support_page():
+    html_content = jinja_env.get_template("support.html").render(
+        app_version=__version__, total_users=f"{await token_store.count_users():,}"
+    )
+    return HTMLResponse(content=html_content, media_type="text/html")
+
+
 @app.get("/privacy", response_class=HTMLResponse)
 def privacy_page():
     html_content = jinja_env.get_template("privacy.html").render(
