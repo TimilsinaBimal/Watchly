@@ -8,12 +8,7 @@ from app.models.library import LibraryCollection
 from app.models.profile import TasteProfile
 from app.services.profile.scorer import ProfileScorer
 from app.services.recommendation.digital_release import drop_unreleased_movies
-from app.services.recommendation.filtering import (
-    RecommendationFiltering,
-    filter_by_genres,
-    filter_items_by_settings,
-    filter_watched_by_imdb,
-)
+from app.services.recommendation.filtering import RecommendationFiltering, filter_by_genres, filter_items_by_settings
 from app.services.recommendation.metadata import RecommendationMetadata
 from app.services.recommendation.scoring import RecommendationScoring
 from app.services.recommendation.utils import content_type_to_mtype, resolve_tmdb_id
@@ -69,7 +64,7 @@ class AllBasedService:
 
         typed_items = [it for it in items if it.type == content_type]
 
-        logger.info(f"Typed items: {len(typed_items)}")
+        logger.debug(f"Typed items: {len(typed_items)}")
 
         if not typed_items or len(typed_items) == 0:
             return []
@@ -94,21 +89,21 @@ class AllBasedService:
                     candidate_id = candidate.get("id")
                     if candidate_id:
                         all_candidates[candidate_id] = candidate
-                logger.info(f"Fetched {len(all_candidates)} candidates from Simkl")
+                logger.debug(f"Fetched {len(all_candidates)} candidates from Simkl")
                 # filter simkl candidates
                 simkl_candidates = list(all_candidates.values())
                 simkl_candidates = filter_items_by_settings(
                     simkl_candidates, self.user_settings, apply_quality_band=False
                 )
-                logger.info(f"Total {len(simkl_candidates)} after filtering")
+                logger.debug(f"Total {len(simkl_candidates)} after filtering")
             else:
-                logger.info("Simkl returned no results, falling back to TMDB")
+                logger.debug("Simkl returned no results, falling back to TMDB")
 
         # Fall back to TMDB if no Simkl key or Simkl returned nothing
         if not simkl_candidates:
             all_candidates = {}
             tasks = []
-            logger.info(f"Fetching TMDB recommendations for {len(top_items)} top items")
+            logger.debug(f"Fetching TMDB recommendations for {len(top_items)} top items")
 
             for item in top_items:
                 item_id = item.id
@@ -127,7 +122,7 @@ class AllBasedService:
                     if candidate_id:
                         all_candidates[candidate_id] = candidate
 
-            logger.info(f"Fetched {len(all_candidates)} candidates from TMDB")
+            logger.debug(f"Fetched {len(all_candidates)} candidates from TMDB")
 
             # Convert to list
             tmdb_candidates = list(all_candidates.values())
@@ -142,47 +137,33 @@ class AllBasedService:
         filtered = filter_by_genres(candidates, watched_tmdb, excluded_ids)
         filtered = await drop_unreleased_movies(filtered, self.tmdb_service, self.user_settings, content_type)
 
-        logger.info(f"Filtered {len(filtered)} candidates")
+        logger.debug(f"Filtered {len(filtered)} candidates")
 
         # Score with profile if available
         scored = []
         if profile:
             for item in filtered:
-                try:
-                    final_score = RecommendationScoring.calculate_final_score(
-                        item=item,
-                        profile=profile,
-                        scorer=self.scorer,
-                        mtype=mtype,
-                    )
-
-                    scored.append((final_score, item))
-                except Exception as e:
-                    logger.debug(f"Failed to score item {item.get('id')}: {e}")
-                    continue
+                final_score = RecommendationScoring.calculate_final_score(
+                    item=item,
+                    profile=profile,
+                    scorer=self.scorer,
+                    mtype=mtype,
+                )
+                scored.append((final_score, item))
 
             # Sort by score
             scored.sort(key=lambda x: x[0], reverse=True)
             filtered = [item for _, item in scored]
         else:
             # No profile - just use filtered items sorted by popularity/rating
-            logger.info("No profile available, sorting by popularity")
+            logger.debug("No profile available, sorting by popularity")
             filtered = sorted(filtered, key=lambda x: x.get("popularity", 0) * x.get("vote_average", 0), reverse=True)
 
-        logger.info(f"Scored {len(scored) if scored else len(filtered)} candidates")
+        logger.debug(f"Scored {len(scored) if scored else len(filtered)} candidates")
 
-        # Enrich metadata
-        enriched = await RecommendationMetadata.fetch_batch(
-            self.tmdb_service, filtered, content_type, user_settings=self.user_settings
+        return await RecommendationMetadata.fetch_row(
+            self.tmdb_service, filtered, content_type, self.user_settings, watched_imdb, limit
         )
-
-        logger.info(f"Enriched {len(enriched)} items")
-
-        # Final filter (remove watched by IMDB ID)
-        final = filter_watched_by_imdb(enriched, watched_imdb)
-
-        # Return top N
-        return final
 
     async def _fetch_simkl_candidates(self, top_items: list[dict[str, Any]], mtype: str) -> list[dict[str, Any]]:
         """

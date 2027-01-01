@@ -121,9 +121,10 @@ class ScoringService:
             days_since = max((now - last_watched).days, 0)
 
             MAX_RECENCY_SCORE = 100.0
-            HALF_LIFE_DAYS = 60.0  # Days for score to halve
+            # Days until the score is down to 1/e; it halves after about 42.
+            RECENCY_DECAY_DAYS = 60.0
 
-            recency_score = MAX_RECENCY_SCORE * math.exp(-days_since / HALF_LIFE_DAYS)
+            recency_score = MAX_RECENCY_SCORE * math.exp(-days_since / RECENCY_DECAY_DAYS)
             # Mark as recent if watched within last 30 days
             is_recent = days_since < 30
 

@@ -6,7 +6,8 @@ from typing import Any
 import httpx
 from loguru import logger
 
-from app.core.constants import NUVIO_REFRESH_LOCK_KEY
+from app.core.config import settings
+from app.core.constants import NUVIO_REFRESH_LOCK_KEY, SIMKL_REFRESH_LOCK_KEY, TRAKT_REFRESH_LOCK_KEY
 from app.core.security import redact_token
 from app.core.settings import TasteMemory, UserSettings, resolve_tmdb_api_key
 from app.models.history import WatchHistory
@@ -22,9 +23,11 @@ from app.services.profile.vectorizer import ItemVectorizer
 from app.services.recommendation.filtering import RecommendationFiltering
 from app.services.redis_service import redis_service
 from app.services.scrob import scrob_service
+from app.services.simkl import simkl_service
 from app.services.stremio.library import stremio_library_to_watch_history, watch_history_to_library_collection
 from app.services.tmdb.service import get_tmdb_service
 from app.services.token_store import token_store
+from app.services.trakt import trakt_service
 from app.services.user_cache import user_cache
 
 
@@ -103,7 +106,9 @@ class ProfileService:
                 return existing_profile, watched_tmdb, watched_imdb
 
             if plan == "incremental":
-                logger.debug(f"[{token[:8]}...] {len(new_ids)} new items for {content_type}, updating incrementally")
+                logger.debug(
+                    f"[{redact_token(token)}] {len(new_ids)} new items for {content_type}, updating incrementally"
+                )
                 sampled = sample_items(self._items_with_ids(typed, new_ids), content_type, self.scoring_service)
                 if not sampled:
                     return existing_profile, watched_tmdb, watched_imdb
@@ -115,9 +120,9 @@ class ProfileService:
                 return updated_profile, watched_tmdb, watched_imdb
 
         except Exception as e:
-            logger.warning(f"[{token[:8]}...] Incremental update failed, falling back to full rebuild: {e}")
+            logger.warning(f"[{redact_token(token)}] Incremental update failed, falling back to full rebuild: {e}")
 
-        logger.debug(f"[{token[:8]}...] Using full rebuild")
+        logger.debug(f"[{redact_token(token)}] Using full rebuild")
         profile, _, _ = await self.build_profile_from_library(library_items, content_type, stremio_service, auth_key)
         await user_cache.set_library_buckets(token, content_type, typed)
         return profile, watched_tmdb, watched_imdb
@@ -146,16 +151,16 @@ class ProfileService:
             return "full", set()
 
         if self._is_legacy_profile(existing_profile):
-            logger.debug(f"[{token[:8]}...] Legacy profile shape, falling back to full rebuild")
+            logger.debug(f"[{redact_token(token)}] Legacy profile shape, falling back to full rebuild")
             return "full", set()
 
         current_buckets = user_cache.bucket_map(typed)
         for item_id in existing_profile.processed_items:
             if item_id not in current_buckets:
-                logger.debug(f"[{token[:8]}...] Scored item left the library, falling back to full rebuild")
+                logger.debug(f"[{redact_token(token)}] Scored item left the library, falling back to full rebuild")
                 return "full", set()
             if stored_buckets.get(item_id) != current_buckets[item_id]:
-                logger.debug(f"[{token[:8]}...] Scored item was re-rated, falling back to full rebuild")
+                logger.debug(f"[{redact_token(token)}] Scored item was re-rated, falling back to full rebuild")
                 return "full", set()
 
         new_ids = current_buckets.keys() - existing_profile.processed_items
@@ -232,7 +237,7 @@ class ProfileService:
         cached = await user_cache.get_profile(token, content_type)
         if cached and getattr(cached, "source", "stremio") != source:
             logger.info(
-                f"[{token[:8]}...] Cached profile source '{cached.source}' "
+                f"[{redact_token(token)}] Cached profile source '{cached.source}' "
                 f"!= requested '{source}'; invalidating before rebuild."
             )
             await user_cache.invalidate_profile(token, content_type)
@@ -273,19 +278,17 @@ class ProfileService:
 
         if source == "trakt":
             if user_settings and user_settings.trakt_access_token:
-                # Refresh proactively when within 7 days of expiry, then fetch.
+                # Refresh proactively in the token's last day, then fetch.
                 # On a 401 from get_history, attempt one reactive refresh + retry
                 # before giving up — covers cases where expires_at was missing
                 # or the server clock skewed past it.
                 access_token, _ = await self._ensure_trakt_token_fresh(token, user_settings)
 
-                from app.services.trakt import trakt_service
-
                 try:
                     watch_history = await trakt_service.get_history(access_token)
                 except httpx.HTTPStatusError as e:
                     if e.response.status_code == 401 and user_settings.trakt_refresh_token and token:
-                        logger.info(f"[{token[:8]}...] Trakt 401 on get_history; attempting reactive refresh.")
+                        logger.info(f"[{redact_token(token)}] Trakt 401 on get_history; attempting reactive refresh.")
                         refreshed = await self._refresh_trakt_token(token, user_settings.trakt_refresh_token)
                         if refreshed:
                             try:
@@ -329,32 +332,7 @@ class ProfileService:
                 token_missing = True
         elif source == "simkl":
             if user_settings and user_settings.simkl_access_token:
-                from app.core.config import settings as app_settings
-                from app.services.simkl import simkl_service
-
-                try:
-                    watch_history = await simkl_service.get_history(
-                        user_settings.simkl_access_token,
-                        app_settings.SIMKL_CLIENT_ID or "",
-                    )
-                except httpx.HTTPStatusError as e:
-                    if e.response.status_code in (401, 403):
-                        token_revoked = True
-                        logger.error(
-                            f"Simkl token rejected (HTTP {e.response.status_code}). "
-                            "Clearing stored token; user must reconnect Simkl."
-                        )
-                    else:
-                        logger.error(
-                            f"Simkl history fetch failed (HTTP {e.response.status_code}: {e}). "
-                            "Falling back to Stremio library."
-                        )
-                    watch_history = None
-                except Exception as e:
-                    logger.error(
-                        f"Simkl history fetch failed ({type(e).__name__}: {e}). Falling back to Stremio library."
-                    )
-                    watch_history = None
+                watch_history, token_revoked = await self._fetch_simkl_history(token, user_settings)
             else:
                 token_missing = True
         elif source == "mdblist":
@@ -479,7 +457,9 @@ class ProfileService:
         if plan == "reuse":
             cached = await user_cache.get_profile_and_watched_sets(token, content_type)
             if cached:
-                logger.debug(f"[{token[:8]}...] {source} library unchanged; reusing cached {content_type} profile")
+                logger.debug(
+                    f"[{redact_token(token)}] {source} library unchanged; reusing cached {content_type} profile"
+                )
                 return cached
 
         elif plan == "incremental":
@@ -487,7 +467,7 @@ class ProfileService:
             scored = [self.scoring_service.process_item(item) for item in new_items]
             if scored:
                 logger.debug(
-                    f"[{token[:8]}...] {len(scored)} new {source} items, updating {content_type} incrementally"
+                    f"[{redact_token(token)}] {len(scored)} new {source} items, updating {content_type} incrementally"
                 )
                 profile = await self.builder.update_profile_incrementally(
                     existing_profile, scored, content_type=content_type
@@ -500,69 +480,180 @@ class ProfileService:
         return profile, set(), watched_imdb
 
     async def _ensure_trakt_token_fresh(self, token: str | None, user_settings: UserSettings) -> tuple[str, bool]:
-        """If the Trakt access token is within 7 days of expiry, refresh it.
+        """(access token to use, whether it was refreshed just now).
 
-        Returns (access_token_to_use, was_refreshed). Always returns the best
-        token we have — even if refresh fails the original is returned so the
-        caller can still attempt the request and surface the real failure.
+        Trakt access tokens last a week, so one is renewed in its last day. If the
+        refresh fails the stored token is returned, so the caller's request surfaces
+        the real failure.
         """
-        import time as _time
-
         access_token = user_settings.trakt_access_token or ""
         expires_at = user_settings.trakt_token_expires_at or 0
         if not (token and user_settings.trakt_refresh_token and expires_at):
             return access_token, False
-
-        seven_days = 7 * 24 * 60 * 60
-        if _time.time() < expires_at - seven_days:
+        if time.time() < expires_at - 86400:
             return access_token, False
 
-        logger.info(f"[{token[:8]}...] Trakt token within refresh window; refreshing proactively.")
         refreshed = await self._refresh_trakt_token(token, user_settings.trakt_refresh_token)
         if refreshed:
             return refreshed, True
         return access_token, False
 
     async def _refresh_trakt_token(self, token: str, refresh_token: str) -> str | None:
-        """Refresh a Trakt access token and persist the new tokens.
+        """Rotate the Trakt tokens once per account, however many rows ask at once.
 
-        Returns the new access token on success, None on failure.
+        A Trakt refresh token works once, and presenting a spent one can end the
+        session it belongs to. The lock holder refreshes and persists; the others
+        wait for it and read the pair it stored.
         """
-        import time as _time
-
-        from app.core.config import settings as app_settings
-        from app.services.trakt import trakt_service
-
-        redirect_uri = f"{app_settings.HOST_NAME}/auth/trakt/callback"
-        try:
-            data = await trakt_service.refresh_token(refresh_token, redirect_uri)
-        except Exception as e:
-            logger.warning(f"[{token[:8]}...] Trakt refresh_token call failed: {e}")
-            return None
-
-        new_access = data.get("access_token") or ""
-        new_refresh = data.get("refresh_token") or refresh_token
-        expires_in = int(data.get("expires_in") or 0)
-        created_at = int(data.get("created_at") or _time.time())
-        new_expires_at = created_at + expires_in if expires_in else 0
-        if not new_access:
-            logger.warning(f"[{token[:8]}...] Trakt refresh returned no access_token.")
-            return None
+        lock_key = TRAKT_REFRESH_LOCK_KEY.format(token=token)
+        if not await redis_service.set_nx(lock_key, "1", 30):
+            for _ in range(40):
+                await asyncio.sleep(0.25)
+                if not await redis_service.exists(lock_key):
+                    break
+            return await self._stored_trakt_access_token(token, refresh_token)
 
         try:
-            credentials = await token_store.get_user_data(token)
-            if credentials:
-                settings_dict = credentials.get("settings") or {}
-                settings_dict["trakt_access_token"] = new_access
-                settings_dict["trakt_refresh_token"] = new_refresh
-                settings_dict["trakt_token_expires_at"] = new_expires_at
-                credentials["settings"] = settings_dict
-                await token_store.update_user_data(token, credentials)
-                logger.info(f"[{token[:8]}...] Trakt token refreshed; new expiry={new_expires_at}.")
-        except Exception as e:
-            logger.warning(f"[{token[:8]}...] Failed to persist refreshed Trakt token: {e}")
+            if stored := await self._stored_trakt_access_token(token, refresh_token):
+                return stored
+            try:
+                data = await trakt_service.refresh_token(refresh_token, f"{settings.HOST_NAME}/auth/trakt/callback")
+            except httpx.HTTPStatusError as e:
+                # Under the lock and with the stored token just re-read, invalid_grant
+                # is not a lost race: Trakt no longer knows this session.
+                if '"invalid_grant"' in e.response.text:
+                    logger.error(f"[{redact_token(token)}] Trakt session is gone (invalid_grant). Clearing it.")
+                    await self._clear_revoked_token(token, "trakt")
+                else:
+                    logger.warning(f"[{redact_token(token)}] Trakt refresh rejected (HTTP {e.response.status_code}).")
+                return None
+            except Exception as e:
+                logger.warning(f"[{redact_token(token)}] Trakt refresh failed ({type(e).__name__}).")
+                return None
 
-        return new_access
+            new_access = data.get("access_token")
+            credentials = copy.deepcopy(await token_store.get_user_data(token))
+            if not new_access or not credentials:
+                return None
+            expires_in = int(data.get("expires_in") or 0)
+            settings_dict = credentials.setdefault("settings", {})
+            settings_dict["trakt_access_token"] = new_access
+            settings_dict["trakt_refresh_token"] = data.get("refresh_token") or refresh_token
+            settings_dict["trakt_token_expires_at"] = (
+                int(data.get("created_at") or time.time()) + expires_in if expires_in else 0
+            )
+            await token_store.update_user_data(token, credentials)
+            logger.info(f"[{redact_token(token)}] Trakt token refreshed.")
+            return new_access
+        finally:
+            await redis_service.delete(lock_key)
+
+    @staticmethod
+    async def _stored_trakt_access_token(token: str, refresh_token: str) -> str | None:
+        """The access token another request already stored, or None if nobody rotated yet."""
+        stored = ((await token_store.get_user_data_fresh(token)) or {}).get("settings") or {}
+        if stored.get("trakt_refresh_token") and stored.get("trakt_refresh_token") != refresh_token:
+            return stored.get("trakt_access_token") or None
+        return None
+
+    async def _fetch_simkl_history(
+        self, token: str | None, user_settings: UserSettings
+    ) -> tuple[WatchHistory | None, bool]:
+        """(history, revoked). A legacy token has no refresh token and is used as it is.
+
+        An OAuth 2.0 token lasts a week, so it is renewed a day ahead and once more
+        if Simkl rejects it. The stored tokens are cleared only when Simkl answers
+        the refresh with invalid_grant, or rejects a legacy token.
+        """
+        client_id = settings.SIMKL_CLIENT_ID or ""
+        refresh_token = user_settings.simkl_refresh_token if token else None
+        access_token = user_settings.simkl_access_token or ""
+        expires_at = user_settings.simkl_token_expires_at
+        refreshed = False
+        if refresh_token and expires_at and time.time() >= expires_at - 86400:
+            access_token, revoked = await self._refresh_simkl_token(token, access_token, refresh_token)
+            if not access_token:
+                return None, revoked
+            refreshed = True
+
+        while True:
+            try:
+                return await simkl_service.get_history(access_token, client_id), False
+            except httpx.HTTPStatusError as e:
+                status = e.response.status_code
+                if status not in (401, 403):
+                    logger.error(f"Simkl history fetch failed (HTTP {status}). Falling back to Stremio library.")
+                    return None, False
+                if not refresh_token:
+                    logger.error(f"Simkl token rejected (HTTP {status}). Clearing stored token.")
+                    return None, True
+                if refreshed:
+                    # Not a revocation: the refresh token does not rotate, so a worker
+                    # holding a stale account record can refresh again and revoke the
+                    # token issued here a moment ago. The next fetch reads what it stored.
+                    logger.warning(f"[{redact_token(token)}] Simkl rejected a token it just issued (HTTP {status}).")
+                    return None, False
+                access_token, revoked = await self._refresh_simkl_token(token, access_token, refresh_token)
+                if not access_token:
+                    return None, revoked
+                refreshed = True
+            except Exception as e:
+                logger.error(f"Simkl history fetch failed ({type(e).__name__}). Falling back to Stremio library.")
+                return None, False
+
+    async def _refresh_simkl_token(self, token: str, access_token: str, refresh_token: str) -> tuple[str, bool]:
+        """(new access token or "", whether Simkl revoked the grant), once per account.
+
+        A refresh revokes the access token in use at once, so two requests that
+        both refreshed would cut each other off. The lock holder refreshes and
+        persists; the others wait and read what it stored.
+        """
+        lock_key = SIMKL_REFRESH_LOCK_KEY.format(token=token)
+        if not await redis_service.set_nx(lock_key, "1", 30):
+            for _ in range(40):
+                await asyncio.sleep(0.25)
+                if not await redis_service.exists(lock_key):
+                    break
+            return await self._stored_simkl_access_token(token, access_token), False
+
+        try:
+            if stored := await self._stored_simkl_access_token(token, access_token):
+                return stored, False
+            try:
+                data = await simkl_service.refresh_token(
+                    refresh_token, settings.SIMKL_CLIENT_ID or "", settings.SIMKL_CLIENT_SECRET or ""
+                )
+            except httpx.HTTPStatusError as e:
+                # Only invalid_grant is about this user: the refresh token expired (180
+                # days unused) or they removed the app. invalid_client is the server's
+                # own app credentials, and clearing on it would disconnect everyone.
+                revoked = '"invalid_grant"' in e.response.text
+                logger.warning(f"[{redact_token(token)}] Simkl refresh rejected (HTTP {e.response.status_code}).")
+                return "", revoked
+            except Exception as e:
+                logger.warning(f"[{redact_token(token)}] Simkl refresh failed ({type(e).__name__}).")
+                return "", False
+
+            new_access = data.get("access_token")
+            credentials = copy.deepcopy(await token_store.get_user_data(token))
+            if not new_access or not credentials:
+                return "", False
+            settings_dict = credentials.setdefault("settings", {})
+            settings_dict["simkl_access_token"] = new_access
+            settings_dict["simkl_refresh_token"] = data.get("refresh_token") or refresh_token
+            settings_dict["simkl_token_expires_at"] = int(time.time()) + int(data.get("expires_in") or 604800)
+            await token_store.update_user_data(token, credentials)
+            logger.info(f"[{redact_token(token)}] Simkl token refreshed.")
+            return new_access, False
+        finally:
+            await redis_service.delete(lock_key)
+
+    @staticmethod
+    async def _stored_simkl_access_token(token: str, access_token: str) -> str:
+        """The access token another request already stored, or "" if nobody refreshed yet."""
+        stored = ((await token_store.get_user_data_fresh(token)) or {}).get("settings") or {}
+        current = stored.get("simkl_access_token") or ""
+        return current if current != access_token else ""
 
     async def _fetch_nuvio_history(
         self, token: str | None, user_settings: UserSettings
@@ -684,9 +775,10 @@ class ProfileService:
                         settings_dict[field] = None
                         mutated = True
             elif source == "simkl":
-                if settings_dict.get("simkl_access_token"):
-                    settings_dict["simkl_access_token"] = None
-                    mutated = True
+                for field in ("simkl_access_token", "simkl_refresh_token", "simkl_token_expires_at"):
+                    if settings_dict.get(field):
+                        settings_dict[field] = None
+                        mutated = True
             elif source == "mdblist":
                 if settings_dict.get("mdblist_api_key"):
                     settings_dict["mdblist_api_key"] = None
@@ -703,6 +795,6 @@ class ProfileService:
             if mutated:
                 credentials["settings"] = settings_dict
                 await token_store.update_user_data(token, credentials)
-                logger.info(f"[{token[:8]}...] Cleared revoked {source} credentials.")
+                logger.info(f"[{redact_token(token)}] Cleared revoked {source} credentials.")
         except Exception as e:
-            logger.warning(f"[{token[:8]}...] Failed to clear revoked {source} token: {e}")
+            logger.warning(f"[{redact_token(token)}] Failed to clear revoked {source} token: {e}")

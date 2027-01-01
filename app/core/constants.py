@@ -1,4 +1,3 @@
-RECOMMENDATIONS_CATALOG_NAME: str = "Top Picks For You"
 DEFAULT_CATALOG_LIMIT: int = 20
 
 MAX_CATALOG_ITEMS: int = 100
@@ -25,6 +24,8 @@ PROFILE_SCORING_VERSION: int = 5
 # cache keys
 LIBRARY_ITEMS_KEY: str = "watchly:library_items:{token}"
 NUVIO_REFRESH_LOCK_KEY: str = "watchly:nuvio_refresh:{token}"
+TRAKT_REFRESH_LOCK_KEY: str = "watchly:trakt_refresh:{token}"
+SIMKL_REFRESH_LOCK_KEY: str = "watchly:simkl_refresh:{token}"
 UPDATE_LOCK_KEY: str = "watchly:updatelock:{token}"
 USER_COUNT_KEY: str = "watchly:user_count"
 USER_COUNT_FRESH_KEY: str = "watchly:user_count:fresh"
@@ -42,6 +43,10 @@ MANIFEST_KEY: str = "watchly:manifest:{version}:{token}"
 # The manifest is rebuilt on save and by the catalog updater, so this is only a
 # backstop against an invalidation being missed.
 MANIFEST_CACHE_TTL_SECONDS: int = 86400
+# For a manifest whose row names could not all be translated. Not caching it at all
+# would rebuild on every request while the translator is down, and each rebuild
+# picks new rows and drops their cached catalogs.
+MANIFEST_UNTRANSLATED_TTL_SECONDS: int = 600
 
 # Bounded TTL for per-user caches (library items, profile, watched sets,
 # library hash, last-build timestamp). Refreshed on every read so an active

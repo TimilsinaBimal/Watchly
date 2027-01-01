@@ -162,6 +162,8 @@ function buildTokenPayload(formData) {
         trakt_refresh_token: window._watchlyOAuth?.trakt?.refresh_token || undefined,
         trakt_token_expires_at: window._watchlyOAuth?.trakt?.expires_at || undefined,
         simkl_access_token: window._watchlyOAuth?.simkl?.access_token || undefined,
+        simkl_refresh_token: window._watchlyOAuth?.simkl?.refresh_token || undefined,
+        simkl_token_expires_at: window._watchlyOAuth?.simkl?.expires_at || undefined,
         mdblist_api_key: formData.mdblist_api_key || undefined,
         scrob_base_url: formData.scrob_base_url || undefined,
         scrob_api_key: formData.scrob_api_key || undefined,
@@ -260,6 +262,8 @@ function initializeFormSubmission() {
                     profilePayload.trakt_refresh_token = undefined;
                     profilePayload.trakt_token_expires_at = undefined;
                     profilePayload.simkl_access_token = undefined;
+                    profilePayload.simkl_refresh_token = undefined;
+                    profilePayload.simkl_token_expires_at = undefined;
                     profilePayload.mdblist_api_key = undefined;
                     profilePayload.scrob_base_url = undefined;
                     profilePayload.scrob_api_key = undefined;
@@ -351,6 +355,43 @@ function initializeCountrySelect() {
     const options = Array.from(select.options);
     options.forEach(option => { option.textContent = names.of(option.value); });
     options.sort((a, b) => a.textContent.localeCompare(b.textContent)).forEach(option => select.appendChild(option));
+
+    // The hidden multi-select stays the value the form reads and the settings
+    // loader writes; the picker and the pills are a view of it.
+    const picker = document.getElementById('originCountryPicker');
+    const pills = document.getElementById('originCountryPills');
+    options.forEach(option => picker.add(new Option(option.textContent, option.value)));
+
+    const render = () => {
+        Array.from(picker.options).forEach(choice => {
+            choice.disabled = Boolean(choice.value) && select.querySelector(`option[value="${choice.value}"]`).selected;
+        });
+        pills.replaceChildren(...Array.from(select.selectedOptions, option => {
+            const pill = document.createElement('button');
+            pill.type = 'button';
+            pill.className = 'inline-flex h-10 items-center gap-2 rounded-full border border-accent/40 bg-accent/10 pl-3.5 pr-3 text-sm text-accent-soft transition hover:border-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60';
+            pill.setAttribute('aria-label', `Remove ${option.textContent}`);
+            pill.append(option.textContent);
+            const cross = document.createElement('span');
+            cross.setAttribute('aria-hidden', 'true');
+            cross.textContent = '×';
+            pill.append(cross);
+            pill.addEventListener('click', () => {
+                option.selected = false;
+                render();
+            });
+            return pill;
+        }));
+    };
+
+    picker.addEventListener('change', () => {
+        if (!picker.value) return;
+        select.querySelector(`option[value="${picker.value}"]`).selected = true;
+        picker.value = '';
+        render();
+    });
+    select.addEventListener('change', render);
+    render();
 }
 
 function initializeLanguageSelect() {

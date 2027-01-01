@@ -260,9 +260,15 @@ class TokenStore:
     # 5-minute TTL: keeps reads cheap under bursty traffic but bounds the window
     # in which a deleted token can keep authenticating on a worker that didn't
     # observe the local cache invalidation (e.g. multi-worker deployments).
+    async def get_user_data_fresh(self, token: str) -> dict[str, Any] | None:
+        """Read past the per-process cache, which can hold a record for five minutes
+        after another worker replaced a provider's tokens in it."""
+        self._get_user_data_cached.cache_invalidate(token)
+        return await self.get_user_data(token)
+
     @alru_cache(maxsize=2000, ttl=300)
     async def _get_user_data_cached(self, token: str) -> dict[str, Any] | None:
-        logger.debug(f"[REDIS] Cache miss. Fetching data from redis for {token}")
+        logger.debug(f"[{redact_token(token)}] Credential cache miss, reading Redis")
         key = self._format_key(token)
         data_raw = await redis_service.get(key)
 
@@ -272,6 +278,7 @@ class TokenStore:
         try:
             data = json.loads(data_raw)
         except json.JSONDecodeError:
+            logger.error(f"[{redact_token(token)}] Stored account record is not valid JSON")
             return None
 
         updated_data = await self._migrate_poster_rating_format_raw(token, key, data)

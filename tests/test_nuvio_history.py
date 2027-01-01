@@ -95,6 +95,34 @@ def test_a_rejected_session_raises_instead_of_an_empty_history():
     assert exc.value.response.status_code == 401
 
 
+class CappedNuvioClient:
+    """Pages like the real API: never more than 1000 rows, whatever is asked for."""
+
+    def __init__(self, rows: list[dict]):
+        self.rows = rows
+        self.pages: list[int] = []
+
+    async def post(self, url: str, json=None, headers=None, **kwargs):
+        if not url.endswith("sync_pull_watched_items"):
+            return []
+        self.pages.append(json["p_page"])
+        size = min(json["p_page_size"], 1000)
+        start = (json["p_page"] - 1) * size
+        return self.rows[start : start + size]
+
+
+@pytest.mark.parametrize(("episodes", "pages"), [(998, [1]), (999, [1, 2]), (2500, [1, 2, 3])])
+def test_titles_older_than_the_first_1000_rows_are_kept(episodes, pages):
+    rows = [watched_row("tt0903747", "series", 1767660000000 - n, season=1, episode=n + 1) for n in range(episodes)]
+    rows.append(watched_row("tt0113277", "movie", 1700000000000))
+    client = CappedNuvioClient(rows)
+
+    history = asyncio.run(nuvio_with(client).get_history(GOOD_TOKEN, 2, FakeTMDB()))
+
+    assert {item.imdb_id for item in history.items} == {"tt0903747", "tt0113277"}
+    assert client.pages == pages
+
+
 class FakeRedis:
     def __init__(self):
         self.data: dict[str, str] = {}

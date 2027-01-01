@@ -91,7 +91,11 @@ class BaseClient:
                 else:
                     # If not retryable or no more attempts left, log and raise
                     if not is_retryable:
-                        logger.error(f"Non-retryable request failure ({method} {url}): {reason}")
+                        # A 404 is an ordinary answer (a title TMDB doesn't know), and
+                        # the caller decides what any other refusal means.
+                        not_found = isinstance(e, httpx.HTTPStatusError) and e.response.status_code == 404
+                        log = logger.debug if not_found else logger.warning
+                        log(f"Non-retryable request failure ({method} {url}): {reason}")
                     else:
                         logger.error(f"Request failed after {tries} attempts ({method} {url}): {reason}")
                     raise e

@@ -1,8 +1,7 @@
 from typing import Literal
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
-
-from app.core.version import __version__
 
 
 class Settings(BaseSettings):
@@ -27,9 +26,6 @@ class Settings(BaseSettings):
     # Maximum number of connections Redis client will open per process
     # Set conservatively to avoid unbounded connection growth under high concurrency
     REDIS_MAX_CONNECTIONS: int = 20
-    # If total connected clients reported by Redis exceeds this, background
-    # Redis-heavy jobs will back off. Tune according to your Redis capacity.
-    REDIS_CONNECTIONS_THRESHOLD: int = 100
     REDIS_TOKEN_KEY: str = "watchly:token:"
     TOKEN_SALT: str = "change-me"
     TOKEN_TTL_SECONDS: int = 0  # 0 = never expire
@@ -39,9 +35,6 @@ class Settings(BaseSettings):
     CATALOG_REFRESH_INTERVAL_SECONDS: int = 86400  # 24 hours
     APP_ENV: Literal["development", "production", "vercel"] = "production"
     HOST_NAME: str = "https://1ccea4301587-watchly.baby-beamup.club"
-
-    RECOMMENDATION_SOURCE_ITEMS_LIMIT: int = 10
-    LIBRARY_ITEMS_LIMIT: int = 20
 
     # How long a client may reuse a catalog response. Short on purpose: served ids
     # are stable slots now, so this header is the only thing telling Stremio a row's
@@ -54,6 +47,8 @@ class Settings(BaseSettings):
     TRAKT_CLIENT_SECRET: str | None = None
     SIMKL_CLIENT_ID: str | None = None
     SIMKL_CLIENT_SECRET: str | None = None
+    # int, not Literal[1, 2]: an env value arrives as a string, which a Literal of ints rejects.
+    SIMKL_OAUTH_VERSION: int = Field(default=1, ge=1, le=2)
 
     # Nuvio history source: Nuvio's cloud API by default. Point both at a
     # self-hosted backend (https://github.com/NuvioMedia/self-host) to read
@@ -68,5 +63,3 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
-
-APP_VERSION = __version__

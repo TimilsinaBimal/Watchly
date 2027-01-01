@@ -168,13 +168,20 @@
                 </div>
 
                 <div class="md:col-span-2">
-                    <label for="originCountries" class="field-label">Countries</label>
-                    <select id="originCountries" multiple size="6" class="input h-auto">
+                    <label for="originCountryPicker" class="field-label">Countries</label>
+                    <div class="relative">
+                        <select id="originCountryPicker" class="input cursor-pointer appearance-none pr-10">
+                            <option value="" selected>Add a country…</option>
+                        </select>
+                        {{ select_chevron() }}
+                    </div>
+                    <div id="originCountryPills" class="mt-2.5 flex flex-wrap gap-2 empty:hidden"></div>
+                    <select id="originCountries" multiple hidden>
                         {% for code in country_codes %}
                         <option value="{{ code }}">{{ code }}</option>
                         {% endfor %}
                     </select>
-                    <p class="field-hint">Only recommend titles from the countries you select; hold Ctrl or Cmd to pick several, and leave everything unselected for all countries. Applies to Top Picks, genre and keyword rows and creators. "Because you watched" and loved/liked rows follow the title they start from, and the anime row stays Japanese. A country with few well-rated titles gives short rows; the "Everything" discovery style widens it.</p>
+                    <p class="field-hint">Only recommend titles from the countries you add; add none for all countries. Applies to Top Picks, genre and keyword rows and creators. "Because you watched" and loved/liked rows follow the title they start from, and the anime row stays Japanese. A country with few well-rated titles gives short rows; the "Everything" discovery style widens it.</p>
                 </div>
 
                 <div>

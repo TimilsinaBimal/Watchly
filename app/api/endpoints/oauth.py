@@ -9,6 +9,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from loguru import logger
 
 from app.core.config import settings
+from app.core.security import error_text
 from app.services.simkl import simkl_service
 from app.services.trakt import trakt_service
 
@@ -39,7 +40,9 @@ def _verify_state(request: Request, provider: str, state: str | None) -> None:
 
 # ── Trakt OAuth ──────────────────────────────────────────────────────────────
 
-TRAKT_AUTH_URL = "https://trakt.tv/oauth/authorize"
+# Trakt moved sign-in to its own host; the old trakt.tv and api.trakt.tv OAuth
+# URLs are announced to stop working from 2027-02-01.
+TRAKT_AUTH_URL = "https://auth.trakt.tv/oauth/authorize"
 
 
 def _pkce_challenge(verifier: str) -> str:
@@ -122,6 +125,9 @@ async def trakt_callback(request: Request, code: str, state: str | None = None):
 # ── Simkl OAuth ──────────────────────────────────────────────────────────────
 
 SIMKL_AUTH_URL = "https://simkl.com/oauth/authorize"
+# Apps registered since Simkl's OAuth 2.0 launch are refused on the legacy URL,
+# and legacy apps are refused here; SIMKL_OAUTH_VERSION says which the app is.
+SIMKL_OAUTH2_AUTH_URL = "https://simkl.com/oauth2/authorize"
 
 
 @router.get("/auth/simkl")
@@ -132,15 +138,19 @@ async def simkl_auth_redirect(request: Request):
 
     redirect_uri = f"{settings.HOST_NAME}/auth/simkl/callback"
     state = secrets.token_urlsafe(32)
-    params = urlencode(
-        {
-            "response_type": "code",
-            "client_id": settings.SIMKL_CLIENT_ID,
-            "redirect_uri": redirect_uri,
-            "state": state,
-        }
-    )
-    response = RedirectResponse(f"{SIMKL_AUTH_URL}?{params}")
+    params = {
+        "response_type": "code",
+        "client_id": settings.SIMKL_CLIENT_ID,
+        "redirect_uri": redirect_uri,
+        "state": state,
+    }
+    if settings.SIMKL_OAUTH_VERSION == 1:
+        response = RedirectResponse(f"{SIMKL_AUTH_URL}?{urlencode(params)}")
+    else:
+        verifier = secrets.token_urlsafe(64)
+        params |= {"code_challenge": _pkce_challenge(verifier), "code_challenge_method": "S256"}
+        response = RedirectResponse(f"{SIMKL_OAUTH2_AUTH_URL}?{urlencode(params)}")
+        _set_state_cookie(response, "simkl_verifier", verifier)
     _set_state_cookie(response, "simkl", state)
     return response
 
@@ -152,6 +162,11 @@ async def simkl_callback(request: Request, code: str, state: str | None = None):
         raise HTTPException(status_code=501, detail="Simkl integration is not configured on this server.")
 
     _verify_state(request, "simkl", state)
+    verifier = None
+    if settings.SIMKL_OAUTH_VERSION == 2:
+        verifier = request.cookies.get(f"{_OAUTH_STATE_COOKIE_PREFIX}simkl_verifier")
+        if not verifier:
+            raise HTTPException(status_code=400, detail="Invalid or missing OAuth state. Please try connecting again.")
 
     redirect_uri = f"{settings.HOST_NAME}/auth/simkl/callback"
 
@@ -161,20 +176,27 @@ async def simkl_callback(request: Request, code: str, state: str | None = None):
             redirect_uri,
             settings.SIMKL_CLIENT_ID,
             settings.SIMKL_CLIENT_SECRET,
+            verifier,
         )
         access_token = token_data.get("access_token", "")
+        # A legacy app's token carries neither; both stay empty and it is never refreshed.
+        expires_in = int(token_data.get("expires_in") or 0)
 
         user_info = await simkl_service.get_user_settings(access_token, settings.SIMKL_CLIENT_ID)
         username = user_info.get("user", {}).get("name") or user_info.get("account", {}).get("id", "Unknown")
     except Exception as e:
-        logger.error(f"Simkl OAuth callback failed: {e}")
+        logger.error(f"Simkl OAuth callback failed: {error_text(e)}")
         return HTMLResponse(_oauth_error_page("Simkl", "Could not complete sign-in. Please try again."))
 
     return HTMLResponse(
         _oauth_success_page(
             provider="simkl",
             username=str(username),
-            tokens={"access_token": access_token},
+            tokens={
+                "access_token": access_token,
+                "refresh_token": token_data.get("refresh_token", ""),
+                "expires_at": int(time.time()) + expires_in if expires_in else 0,
+            },
         )
     )
 

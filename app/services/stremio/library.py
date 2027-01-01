@@ -3,7 +3,6 @@ from datetime import datetime
 from typing import Any
 
 import httpx
-from async_lru import alru_cache
 from loguru import logger
 
 from app.models.history import WatchHistory, WatchHistoryItem
@@ -169,7 +168,6 @@ class StremioLibraryService:
         self.client = client
         self.likes_client = likes_client
 
-    @alru_cache(maxsize=100, ttl=3600)
     async def get_likes_by_type(self, auth_token: str, media_type: str, status: str = "loved") -> list[dict[str, Any]]:
         """
         Fetch items liked or loved by the user.

@@ -15,6 +15,7 @@ screen open? Stremio requests every enabled row at once, so anything on that pat
 is multiplied by a dozen.
 """
 
+import logging
 import re
 import sys
 import uuid
@@ -34,13 +35,24 @@ NO_REQUEST = "-"
 REQUEST_ID_HEADER = "X-Request-ID"
 
 # TMDB, Simkl and MDBList take the key in the query string, and both the text and the
-# traceback of an httpx error quote the whole URL. Call sites are meant not to log
-# those, but there are too many of them for that to be the only guard.
-_URL_SECRET = re.compile(r"\b(api_key|apikey|client_id|client_secret)=[^&\s'\"]+")
+# traceback of an httpx error quote the whole URL. Stremio's likes addon and RPDB take
+# theirs as a path segment, which BaseClient logs with every failed request. Call
+# sites are meant not to log any of it, but there are too many for that to be the
+# only guard.
+_URL_SECRET = re.compile(
+    r"(\b(?:api_key|apikey|client_id|client_secret)=|/movies-shows/|ratingposterdb\.com/)[^&/\s'\"]+"
+)
 
 
 def _write_scrubbed(message: str) -> None:
-    sys.stderr.write(_URL_SECRET.sub(r"\1=***", message))
+    sys.stderr.write(_URL_SECRET.sub(r"\1***", message))
+
+
+class _ToLoguru(logging.Handler):
+    """Sends a stdlib log record through loguru, and so through the masked sink."""
+
+    def emit(self, record: logging.LogRecord) -> None:
+        logger.opt(exception=record.exc_info).log(record.levelname, record.getMessage())
 
 
 def configure_logging() -> None:
@@ -68,6 +80,13 @@ def configure_logging() -> None:
         backtrace=True,
         enqueue=False,
     )
+    # Starlette re-raises an unhandled exception after the handler has answered, and
+    # uvicorn logs that traceback itself through stdlib logging. For an httpx error
+    # it quotes the request URL, key included, so it has to pass the same sink.
+    for name in ("uvicorn", "uvicorn.error"):
+        stdlib_logger = logging.getLogger(name)
+        stdlib_logger.handlers = [_ToLoguru()]
+        stdlib_logger.propagate = False
 
 
 def register_request_id_middleware(app: FastAPI) -> None:

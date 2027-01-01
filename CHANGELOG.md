@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.21.0 - 2027-01-01
+
+### Added
+
+- Self-hosting: Simkl apps created as OAuth 2.0 apps are supported. Set `SIMKL_OAUTH_VERSION=2` for an app registered since September 2026; sign-in then uses PKCE and the week-long tokens are refreshed automatically. Legacy apps keep working with the setting left unset.
+
+### Changed
+
+- The Countries filter is now a dropdown that adds each chosen country as a removable pill, instead of a list that needed Ctrl or Cmd to pick several.
+- The "Because you watched/loved", "Based on what you loved/liked" and creators rows now hold 20 titles like the other rows. They used to return every candidate they found, 60 or more, at two TMDB requests per title.
+- The creators row mixes titles from all your recurring directors and actors instead of listing them creator by creator.
+- Self-hosting: `REDIS_CONNECTIONS_THRESHOLD`, `RECOMMENDATION_SOURCE_ITEMS_LIMIT` and `LIBRARY_ITEMS_LIMIT` are removed; nothing read them. The unused `GET /api/meta/images` endpoint is removed.
+
+### Fixed
+
+- Trakt sign-in and token requests now use Trakt's `auth.trakt.tv` host; Trakt has announced that the old sign-in URLs stop working from February 2027. Requests to Trakt also carry a `User-Agent`, which Trakt asks for.
+- Trakt tokens are no longer refreshed on every history fetch. Trakt shortened access tokens to 7 days, the same as Watchly's refresh-ahead window, so every fetch spent a single-use refresh token and concurrent rows could end the session. Tokens are now renewed in their last day, once per account, and a session Trakt no longer recognises shows as disconnected instead of silently falling back to the Stremio library.
+- Nuvio histories longer than 1000 watched rows are now read in full. Nuvio returns 1000 rows per call and counts every episode as a row, so older films and series were left out of the taste profile.
+- More places where an account token or key could reach the logs are closed: Redis error lines, keys carried in a URL path (Stremio likes, RPDB), and tracebacks uvicorn logs itself.
+- Excluded genres are now enforced on every Top Picks candidate, not only the ones that came from genre discovery.
+- A row titled for two genres or two keywords is now fetched for both; it was fetched for one.
+- A TMDB rate limit is no longer remembered as "title not found", which dropped titles from the taste profile and from Nuvio and Scrob histories.
+- A row is no longer cached short for a day when TMDB failed for most of its titles, and a manifest is no longer cached for a day without its rows.
+- An account whose addon is missing from the Stremio collection is refreshed once a day instead of on every request.
+- A burst of requests past the Redis connection limit now waits for a connection instead of answering "Invalid or expired token".
+
 ## 1.20.0 - 2026-12-31
 
 ### Added

@@ -157,6 +157,10 @@ class UserSettings(BaseModel):
         default=None, description="Epoch seconds when the Trakt access token expires"
     )
     simkl_access_token: str | None = Field(default=None, description="Simkl OAuth access token")
+    simkl_refresh_token: str | None = Field(default=None, description="Simkl OAuth 2.0 refresh token")
+    simkl_token_expires_at: int | None = Field(
+        default=None, description="Epoch seconds when the Simkl access token expires"
+    )
     mdblist_api_key: str | None = Field(default=None, description="MDBList API key; also the account identity")
     scrob_base_url: str | None = Field(default=None, description="Scrob instance URL")
     scrob_api_key: str | None = Field(default=None, description="Scrob per-user API key")

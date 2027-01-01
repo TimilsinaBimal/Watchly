@@ -532,6 +532,7 @@ async function fetchIdentity(payload) {
                 Array.from(originCountries.options).forEach(option => {
                     option.selected = (s.origin_countries || []).includes(option.value);
                 });
+                originCountries.dispatchEvent(new Event('change'));
             }
             if (s.year_min && yearMinInput) yearMinInput.value = s.year_min;
             if (yearMaxInput) yearMaxInput.value = s.year_max ?? yearMaxInput.max;
@@ -811,6 +812,8 @@ function restoreWatchHistoryState(settings) {
     if (settings.simkl_access_token && !hasLiveToken('simkl')) {
         window._watchlyOAuth.simkl = {
             access_token: settings.simkl_access_token,
+            refresh_token: settings.simkl_refresh_token || '',
+            expires_at: settings.simkl_token_expires_at || 0,
         };
         const simklSyncStatus = document.getElementById('simklSyncStatus');
         if (simklSyncStatus) {

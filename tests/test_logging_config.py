@@ -158,8 +158,32 @@ def test_keys_in_a_logged_url_are_masked(capsys, monkeypatch):
     except httpx.HTTPStatusError as e:
         logger.exception(f"lookup failed: {e}")
     logger.warning(f"GET https://api.example.test/sync?apikey={SECRET} and ?client_id={SECRET}")
+    logger.error(f"Non-retryable request failure (GET /addons/loved/movies-shows/{SECRET}/catalog/movie/x.json)")
+    logger.warning(f"GET https://api.ratingposterdb.com/{SECRET}/imdb/poster-default/tt1.jpg")
 
     output = capsys.readouterr().err
     assert SECRET not in output
     assert "api_key=***&language=en-US" in output
     assert "apikey=*** and ?client_id=***" in output
+    assert "/movies-shows/***/catalog/movie/x.json" in output
+    assert "ratingposterdb.com/***/imdb/poster-default/tt1.jpg" in output
+
+
+def test_uvicorn_tracebacks_pass_the_same_mask(capsys, monkeypatch):
+    """Starlette re-raises an unhandled error and uvicorn logs the traceback through
+    stdlib logging, which would otherwise never reach the masked sink."""
+    import logging
+
+    monkeypatch.setattr("app.core.logging.settings.LOG_LEVEL", "DEBUG")
+    configure_logging()
+    request = httpx.Request("GET", f"https://api.example.test/3/movie/1?api_key={SECRET}")
+
+    try:
+        httpx.Response(500, request=request).raise_for_status()
+    except httpx.HTTPStatusError:
+        logging.getLogger("uvicorn.error").exception("Exception in ASGI application")
+
+    output = capsys.readouterr().err
+    assert "Exception in ASGI application" in output
+    assert "api_key=***" in output
+    assert SECRET not in output
