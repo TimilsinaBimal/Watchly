@@ -5,7 +5,7 @@
 ### Changed
 
 - "Because you watched/loved" rows pick their title from your 10 (Balanced) or 25 (Long) most recent watched and loved titles instead of the 3 most recent. Recent still uses 3.
-- Taste memory now also decides which library titles count as your strongest. With Balanced or Long, Top Picks seeds, the Watch it again pool and the sample a large library's profile is built from weigh an older favourite against a recent watch over 180 or 365 days instead of 60. Recent is unchanged.
+- Taste memory now also weighs in when your strongest library titles are picked (Top Picks seeds, the Watch it again pool, the sample a library over 200 titles is profiled from): with Balanced or Long, a rated, loved or rewatched older title is compared with a recent watch over 180 or 365 days instead of 60. Recent is unchanged, and so is a library with no ratings or rewatches, where recency is the only thing telling titles apart.
 
 ## 1.21.0 - 2027-01-01
 
