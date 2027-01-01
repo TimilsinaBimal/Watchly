@@ -42,6 +42,11 @@ class Settings(BaseSettings):
     CATALOG_CACHE_TTL: int = 60
     CATALOG_STALE_TTL: int = 604800  # 7 days (soft expiration fallback)
 
+    # Co-watch rows: recommendations counted across the accounts of this instance.
+    COWATCH_ENABLED: bool = True
+    # A pair of titles is only used once this many accounts hold both.
+    COWATCH_MIN_USERS: int = Field(default=20, ge=2)
+
     # External history providers (OAuth app credentials)
     TRAKT_CLIENT_ID: str | None = None
     TRAKT_CLIENT_SECRET: str | None = None

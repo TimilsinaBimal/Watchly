@@ -6,6 +6,7 @@ from loguru import logger
 
 from app.core.constants import (
     CATALOG_KEY,
+    LIBRARY_BUCKETS_KEY,
     LIBRARY_ITEMS_KEY,
     MANIFEST_CACHE_TTL_SECONDS,
     MANIFEST_KEY,
@@ -51,7 +52,7 @@ class UserCacheService:
     @staticmethod
     def _library_buckets_key(token: str, content_type: str) -> str:
         """Generate cache key for the rating-bucket map behind the cached profile."""
-        return f"watchly:library_buckets:v1:{token}:{content_type}"
+        return LIBRARY_BUCKETS_KEY.format(token=token, content_type=content_type)
 
     # Manifest Methods
 

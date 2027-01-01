@@ -28,6 +28,17 @@ TRAKT_REFRESH_LOCK_KEY: str = "watchly:trakt_refresh:{token}"
 SIMKL_REFRESH_LOCK_KEY: str = "watchly:simkl_refresh:{token}"
 UPDATE_LOCK_KEY: str = "watchly:updatelock:{token}"
 USER_COUNT_KEY: str = "watchly:user_count"
+LIBRARY_BUCKETS_KEY: str = "watchly:library_buckets:v1:{token}:{content_type}"
+# Co-watch: which titles the accounts of this instance hold together. The index
+# holds titles and scores only, never an account.
+COWATCH_INDEX_KEY: str = "watchly:cowatch:index:{kind}:{content_type}"
+COWATCH_META_KEY: str = "watchly:cowatch:meta"
+COWATCH_BUILD_LOCK_KEY: str = "watchly:cowatch:build"
+# One key per account that asked not to be counted. A plain key, not a set, so
+# it is written with the same redis_service calls as the account record.
+COWATCH_OPTOUT_KEY: str = "watchly:cowatch:optout:{token}"
+# Past a week without a successful build the index is dropped, not served stale.
+COWATCH_INDEX_TTL_SECONDS: int = 7 * 24 * 60 * 60
 USER_COUNT_FRESH_KEY: str = "watchly:user_count:fresh"
 USER_COUNT_TTL_SECONDS: int = 12 * 60 * 60
 # Longer than a refresh takes, and longer than the 300 s for which another worker
