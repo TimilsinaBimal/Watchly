@@ -18,6 +18,10 @@
 - With Balanced or Long taste memory, Top Picks no longer always starts from your 15 strongest library titles: it draws 15 at random, weighted by strength. In a library without ratings or rewatches the strongest titles are simply the latest ones, so this is what lets older watches shape Top Picks there. Recent is unchanged.
 - Taste memory now also weighs in when your strongest library titles are picked (Top Picks seeds, the Watch it again pool, the sample a library over 200 titles is profiled from): with Balanced or Long, a rated, loved or rewatched older title is compared with a recent watch over 180 or 365 days instead of 60. Recent is unchanged, and so is a library with no ratings or rewatches, where recency is the only thing telling titles apart.
 
+### Fixed
+
+- The manifest no longer loses every catalog when a watch history mixes entries without a watch date and dates that carry no timezone, as Scrob sends them. Such dates are now read as UTC everywhere.
+
 ## 1.21.0 - 2027-01-01
 
 ### Added

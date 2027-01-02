@@ -118,12 +118,7 @@ class ScoringService:
         is_recent = False
         if state.lastWatched:
             now = datetime.now(timezone.utc)
-            # Ensure timezone awareness
-            last_watched = state.lastWatched
-            if last_watched.tzinfo is None:
-                last_watched = last_watched.replace(tzinfo=timezone.utc)
-
-            days_since = max((now - last_watched).days, 0)
+            days_since = max((now - state.lastWatched).days, 0)
 
             MAX_RECENCY_SCORE = 100.0
             # The decay is the time to 1/e, not a half-life.

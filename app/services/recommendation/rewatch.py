@@ -47,8 +47,7 @@ class RewatchService:
             kept = []
             for i in items:
                 last = i.state.lastWatched
-                # Stremio timestamps without an offset parse naive; treat them as UTC.
-                if not last or last.replace(tzinfo=last.tzinfo or timezone.utc) < cutoff:
+                if not last or last < cutoff:
                     kept.append(i)
             return kept
 

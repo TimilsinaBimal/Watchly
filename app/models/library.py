@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -28,6 +28,13 @@ class StremioState(BaseModel):
             except ValueError:
                 return None
         return v
+
+    @field_validator("lastWatched")
+    @classmethod
+    def naive_is_utc(cls, v: datetime | None) -> datetime | None:
+        # Scrob, and Stremio now and then, send a date with no offset. Every reader
+        # compares this field with aware datetimes, which raises on a naive one.
+        return v.replace(tzinfo=timezone.utc) if v and v.tzinfo is None else v
 
 
 class StremioLibraryItem(BaseModel):

@@ -1,4 +1,5 @@
 import asyncio
+from datetime import datetime
 
 import httpx
 import pytest
@@ -242,3 +243,21 @@ def test_a_longer_taste_memory_lets_older_titles_seed_a_row(monkeypatch, taste_m
     )
 
     assert offered == [f"tt{n}" for n in range(12, 12 - reach, -1)]
+
+
+def test_item_rows_sort_a_history_mixing_undated_and_offsetless_watch_dates():
+    """Scrob sends dates without an offset, and an entry without any date sorts as an
+    aware minimum. Comparing the two raised and took every catalog off the manifest."""
+
+    def movie(imdb_id: str, state: dict) -> StremioLibraryItem:
+        return StremioLibraryItem(_id=imdb_id, type="movie", name=imdb_id, temp=False, removed=False, state=state)
+
+    items = [
+        movie("tt3", {}),
+        movie("tt1", {"lastWatched": "2026-12-30T20:15:00"}),
+        movie("tt2", {"lastWatched": datetime(2026, 12, 31, 8, 0)}),
+    ]
+
+    items.sort(key=DynamicCatalogService()._parse_item_last_watched, reverse=True)
+
+    assert [item.id for item in items] == ["tt2", "tt1", "tt3"]
