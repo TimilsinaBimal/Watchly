@@ -100,3 +100,26 @@ def test_an_unknown_token_is_a_401(trakt_user):
         watched_ids("tok_nobody")
 
     assert raised.value.status_code == 401
+
+
+def test_external_history_uses_the_account_tmdb_key(monkeypatch):
+    """The account key must reach the profile service; the server key is not always set."""
+    user_settings = get_default_settings()
+    user_settings.watch_history_source = "scrob"
+    user_settings.tmdb_api_key = "account-tmdb-key"
+
+    keys: list[str | None] = []
+
+    class FakeProfileService:
+        def __init__(self, *, tmdb_api_key=None):
+            keys.append(tmdb_api_key)
+
+        async def fetch_external_library(self, source, user_settings, token):
+            return library(source, "tt0000002")
+
+    monkeypatch.setattr("app.services.profile.service.ProfileService", FakeProfileService)
+
+    result = asyncio.run(context_module.fetch_library_for_source("scrob", user_settings, TOKEN, None, None))
+
+    assert result is not None
+    assert keys == ["account-tmdb-key"]
