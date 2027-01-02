@@ -21,6 +21,7 @@
 ### Fixed
 
 - The manifest no longer loses every catalog when a watch history mixes entries without a watch date and dates that carry no timezone, as Scrob sends them. Such dates are now read as UTC everywhere.
+- Shuffle now works on the "Because you watched/loved" and Genre & Keyword rows. The setting was looked up under the row's slot id, which never matched, so those rows kept one order.
 
 ## 1.21.0 - 2027-01-01
 

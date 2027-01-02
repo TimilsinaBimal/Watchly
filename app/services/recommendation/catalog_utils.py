@@ -2,10 +2,13 @@ import random
 from typing import Any
 
 from app.core.settings import UserSettings
+from app.services.catalog_definitions import get_config_id
 
 
 def should_shuffle(user_settings: UserSettings, catalog_id: str) -> bool:
-    config = next((c for c in user_settings.catalogs if c.id == catalog_id), None)
+    # Item and theme rows are served under a slot id, their settings under the bare one.
+    config_id = get_config_id({"id": catalog_id})
+    config = next((c for c in user_settings.catalogs if c.id == config_id), None)
     return getattr(config, "shuffle", False) if config else False
 
 
